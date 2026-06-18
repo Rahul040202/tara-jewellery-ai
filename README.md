@@ -1,2 +1,186 @@
-# tara-jewelry-ai
-AI-Powered Multimodal Jewelry Recommendation Assistant
+# Tara-AI: AI-Powered Jewelry Recommendation Assistant
+
+## Overview
+
+**Tara-AI** is a multimodal jewelry recommendation platform that transforms traditional jewelry shopping into an intelligent conversational experience. Instead of relying on static filters and keyword searches, Tara-AI acts as a virtual jewelry consultant that understands customer preferences through natural language and image inputs.
+
+Using **LLMs, computer vision embeddings, and vector search**, the system delivers personalized recommendations based on budget, occasion, metal type, gemstones, design style, and visual similarity.
+
+---
+
+## Problem Statement
+
+Traditional jewelry shopping platforms often face challenges such as:
+
+* Limited personalization
+* Ineffective keyword-based searches
+* Difficulty expressing design preferences
+* Lack of visual similarity search
+* Non-conversational customer assistance
+
+As a result, customers spend significant time browsing large catalogs before finding suitable products.
+
+---
+
+## Solution
+
+Tara-AI enables customers to:
+
+* Discover jewelry through natural conversations
+* Upload reference images for similar product search
+* Receive personalized recommendations
+* Combine text and image inputs for hybrid search
+* Maintain preference memory throughout a session
+
+The platform functions as a digital jewelry consultant, guiding users toward products that match their needs and preferences.
+
+---
+
+## Core Features
+
+### Conversational Product Discovery
+
+Users can describe their requirements naturally:
+
+> "I need an anniversary gift for my wife under ₹50,000."
+
+The system extracts preferences such as:
+
+* Budget
+* Occasion
+* Recipient
+* Product type
+* Style preferences
+
+---
+
+### Personalized Recommendations
+
+Recommendations are generated using:
+
+* Budget compatibility
+* Metal preference
+* Gemstone preference
+* Occasion suitability
+* Design style
+* Product similarity
+
+Each recommendation is ranked and tailored to the user's preferences.
+
+---
+
+### Image-Based Similarity Search
+
+Users can upload jewelry images to find visually similar products.
+
+Example:
+
+> "Show me something similar to this necklace in rose gold under ₹75,000."
+
+The system uses image embeddings to retrieve matching designs from the catalog.
+
+---
+
+### Multimodal Hybrid Search
+
+Supports combined image and text queries.
+
+Example:
+
+> "Find similar earrings with a minimalist design."
+
+This combines visual similarity with textual preferences for more accurate recommendations.
+
+---
+
+### Conversational Memory
+
+The assistant remembers user preferences during a session, including:
+
+* Budget range
+* Preferred metal
+* Style preferences
+* Occasion
+
+Future recommendations automatically adapt to this context.
+
+---
+
+### Explainable Recommendations
+
+Every recommendation includes a clear explanation.
+
+Example:
+
+✅ Matches your preferred gold jewelry style
+✅ Suitable for anniversary gifting
+✅ Within your budget
+✅ Similar to your uploaded reference image
+
+---
+
+## Tech Stack
+
+### Frontend
+
+* Next.js
+* React
+* Tailwind CSS
+
+### Backend
+
+* FastAPI
+* Python
+
+### AI Models
+
+* **Qwen 3** (via Ollama) – Conversational AI
+* **SigLIP** – Image Embeddings & Visual Search
+
+### Data Layer
+
+* **ChromaDB** – Vector Database
+* **SQLite** (Prototype)
+* **PostgreSQL** (Production)
+
+---
+
+## Recommendation Pipeline
+
+```text
+User Query
+    ↓
+Intent Extraction
+    ↓
+Preference Memory Update
+    ↓
+Text/Image Embedding Generation
+    ↓
+Vector Similarity Retrieval
+    ↓
+Business Rule Filtering
+    ↓
+Product Ranking
+    ↓
+LLM-Based Explanation
+    ↓
+Final Recommendation
+```
+
+---
+
+## Key Highlights
+
+* Conversational jewelry discovery
+* Personalized recommendations
+* Image-based similarity search
+* Multimodal (text + image) retrieval
+* Context-aware preference memory
+* Explainable AI recommendations
+
+---
+
+## Expected Outcome
+
+Tara-AI aims to simplify jewelry discovery, improve recommendation relevance, and provide a personalized shopping experience similar to interacting with an in-store jewelry consultant. By combining conversational AI with multimodal search, customers can find products faster and more naturally.
+

@@ -26,17 +26,3 @@ Times are local log timestamps. Other run start and completion times were not re
 ## Scraper delay
 
 The scraper waits a random **1–2.5 seconds** between requests by default. Set `SCRAPER_MIN_DELAY_SECONDS` and `SCRAPER_MAX_DELAY_SECONDS` to change this range.
-
-## Environment example
-
-Create a `.env` file in the project root to override settings:
-
-```env
-SCRAPER_MAX_PRODUCTS_PER_CATEGORY=100
-SCRAPER_MIN_DELAY_SECONDS=2
-SCRAPER_MAX_DELAY_SECONDS=5
-SCRAPER_DOWNLOAD_IMAGES=false
-SCRAPER_OUTPUT_DIR=data/dataset
-```
-
-Settings not listed in `.env` keep their defaults. The scraper reads variables with the `SCRAPER_` prefix.

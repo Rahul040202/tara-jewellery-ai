@@ -1,14 +1,10 @@
-# Dataset processing and transformation notebook
-pandas>=2.0.0
-
-# Data extraction scraper
-requests>=2.31.0
-beautifulsoup4>=4.12.0
-pydantic>=2.0.0
-pydantic-settings>=2.0.0
+# Backend API and MongoDB
 fastapi>=0.110.0
 uvicorn[standard]>=0.29.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+motor>=3.3.0
 
-# Jupyter notebook support
-notebook>=7.0.0
-ipykernel>=6.29.0
+# Tests
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

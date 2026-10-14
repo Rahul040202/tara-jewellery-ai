@@ -2,13 +2,17 @@
 
 from typing import Any
 
-from app.db.chromadb.data_access import search_by_embedding
+from app.db.chroma.data_access import search_by_embedding
+from app.db.mongo.collections import JewelleryProductsCollection
+from app.models.product import Product
 from app.services.embedding_service import embed_text
 
 
-async def search_products(query: str, limit: int = 8) -> list[dict[str, Any]]:
+async def search_products(query: str, limit: int = 8) -> list[Product]:
     vector = await embed_text(query)
     product_ids = await search_by_embedding(vector, limit=limit)
-    from app.db.mongodb.data_access import get_products_by_ids
-
-    return await get_products_by_ids(product_ids)
+    collection = JewelleryProductsCollection()
+    try:
+        return await collection.get_products_by_ids(product_ids)
+    finally:
+        await collection.close()

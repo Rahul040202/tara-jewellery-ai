@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.db.chroma.data_access import search_by_embedding
+from app.db.chroma.main import search_by_embedding
 from app.db.mongo.collections import JewelleryProductsCollection
 from app.models.product import Product
 from app.services.embedding_service import embed_text

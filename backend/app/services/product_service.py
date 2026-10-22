@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.db.mongo.collections.jewellery_products import JewelleryProductsCollection
+from app.db.mongo.collections import JewelleryProductsCollection
 from app.models.product import Product
 
 

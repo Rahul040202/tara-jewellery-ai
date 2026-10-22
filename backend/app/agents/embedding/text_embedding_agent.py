@@ -46,7 +46,10 @@ class TextEmbeddingAgent:
             raise ValueError("Text cannot be empty.")
 
         if self.embedding_model is None:
-            raise RuntimeError("Embedding model has not been loaded")
+            try:
+                await self.load_model()
+            except Exception as e:
+                raise RuntimeError("Embedding model has not been loaded") from e
 
         embedding = await asyncio.to_thread(
             self.embedding_model.encode,

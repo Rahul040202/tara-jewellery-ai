@@ -15,9 +15,9 @@ _PRODUCT_FIELDS = set(Product.model_fields)
 class ProductTextsCollection(ChromaCollectionBase):
     """CRUD and similarity search for text indexed products."""
 
-    def __init__(self,) -> None:
+    def __init__(self,embedding_agent: TextEmbeddingAgent|None = None) -> None:
         super().__init__()
-        self.embedding_agent = TextEmbeddingAgent()
+        self.embedding_agent = embedding_agent or TextEmbeddingAgent()
 
     async def add_product(self, product: Product) -> bool:
         ids, embeddings, documents, metadatas = await self._prepare_products([product])

@@ -1,13 +1,33 @@
-"""Product catalog endpoints backed by the jewellery_products collection."""
+"""Product catalog API endpoints."""
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from pymongo.errors import DuplicateKeyError
 
-from app.models.product import Product
-from app.schemas.product import ProductCreate
+from app.api.endpoints.helper import (
+    parse_import_workbook,
+    prepare_product,
+    save_import_images,
+    save_product_image,
+)
+from app.schemas.product import (
+    ProductCreateRequest,
+    ProductCreateResponse,
+    ProductDeleteRequest,
+    ProductDeleteResponse,
+    ProductGetByIdRequest,
+    ProductGetByIdResponse,
+    ProductImportRequest,
+    ProductImportResponse,
+    ProductListRequest,
+    ProductListResponse,
+    ProductUpdateRequest,
+    ProductUpdateResponse,
+)
 from app.services.product_service import (
     create_product,
-    delete_product,
+    create_products,
+    delete_products,
     get_product,
     list_products,
     update_product,
@@ -16,68 +36,95 @@ from app.services.product_service import (
 router = APIRouter(prefix="/products", tags=["products"])
 
 
-@router.post("", response_model=Product, status_code=status.HTTP_201_CREATED)
-async def create_catalog_product(payload: ProductCreate):
+@router.post("/add", response_model=ProductCreateResponse, status_code=status.HTTP_201_CREATED, summary="Add product", description="Add one product to the catalog.", response_description="The created product.")
+async def add_product(
+    product_details: Annotated[ProductCreateRequest, Form()],
+    image: UploadFile = File(..., description="Product image file"),
+):
     try:
-        return await create_product(payload)
+        product_details = prepare_product(product_details)
+        await save_product_image(product_details, image)
+        return await create_product(product_details)
     except DuplicateKeyError as exc:
         raise HTTPException(status_code=409, detail="Product ID already exists") from exc
 
 
-@router.get("")
-async def products(
-    limit: int = Query(default=50, ge=1, le=500),
-    skip: int = Query(default=0, ge=0),
-    category: str | None = None,
-    metal: str | None = None,
-    purity: str | None = Query(default=None, description="Metal purity, for example 18K"),
-    occasion: str | None = None,
-    min_price: float | None = Query(default=None, ge=0),
-    max_price: float | None = Query(default=None, ge=0),
-    sort_by: str = Query(
-        default="name", pattern="^(name|price|category|weight_grams)$"
-    ),
-    sort_order: int = Query(default=1, ge=-1, le=1),
+@router.post("/import", response_model=ProductImportResponse, status_code=status.HTTP_201_CREATED, summary="Import products", description="Upload an Excel workbook and ZIP of product images. Workbook headers must match product field names.")
+async def import_products(
+    excel_file: UploadFile = File(..., description="Excel .xlsx file with a header row"),
+    images_zip: UploadFile = File(..., description="ZIP containing images named {product_id}.{extension}"),
 ):
-    if sort_order == 0:
-        raise HTTPException(status_code=422, detail="sort_order must be 1 or -1")
-    if min_price is not None and max_price is not None and min_price > max_price:
-        raise HTTPException(
-            status_code=422, detail="min_price cannot exceed max_price"
-        )
-    return await list_products(
+    import_request = ProductImportRequest(excel_file=excel_file, images_zip=images_zip)
+    products = parse_import_workbook(await import_request.excel_file.read())
+    save_import_images(products, await import_request.images_zip.read())
+    try:
+        saved = await create_products(products)
+    except DuplicateKeyError as exc:
+        raise HTTPException(status_code=409, detail="A product ID already exists") from exc
+    return ProductImportResponse(imported=bool(saved), products=saved)
+
+
+@router.get("", response_model=ProductListResponse, summary="Get products", description="Get products matching catalog filters.")
+async def get_products(
+    limit: int = Query(default=50, ge=1, le=500, examples=[50]),
+    skip: int = Query(default=0, ge=0, examples=[0]),
+    category: str | None = Query(default=None, examples=["Rings"]),
+    metal: str | None = Query(default=None, examples=["Gold"]),
+    purity: str | None = Query(default=None, description="Metal purity", examples=["18K"]),
+    occasion: str | None = Query(default=None, examples=["Engagement"]),
+    min_price: float | None = Query(default=None, ge=0, examples=[500]),
+    max_price: float | None = Query(default=None, ge=0, examples=[2000]),
+    sort_by: str = Query(default="name", pattern="^(name|price|category|weight_grams)$", examples=["price"]),
+    sort_order: int = Query(default=1, ge=-1, le=1, examples=[1]),
+):
+    filters = ProductListRequest(
         limit=limit,
         skip=skip,
         category=category,
         metal=metal,
-        metal_purity=purity,
+        purity=purity,
         occasion=occasion,
         min_price=min_price,
         max_price=max_price,
         sort_by=sort_by,
         sort_order=sort_order,
     )
+    if filters.sort_order == 0:
+        raise HTTPException(status_code=422, detail="sort_order must be 1 or -1")
+    if filters.min_price is not None and filters.max_price is not None and filters.min_price > filters.max_price:
+        raise HTTPException(status_code=422, detail="min_price cannot exceed max_price")
+    products = await list_products(
+        limit=filters.limit,
+        skip=filters.skip,
+        category=filters.category,
+        metal=filters.metal,
+        metal_purity=filters.purity,
+        occasion=filters.occasion,
+        min_price=filters.min_price,
+        max_price=filters.max_price,
+        sort_by=filters.sort_by,
+        sort_order=filters.sort_order,
+    )
+    return {"products": products}
 
 
-@router.get("/{product_id}")
-async def product(product_id: str):
-    result = await get_product(product_id)
+@router.get("/{product_id}", response_model=ProductGetByIdResponse, summary="Get product", description="Get one product by ID.")
+async def get_product_by_id(product_id: str):
+    request = ProductGetByIdRequest(product_id=product_id)
+    result = await get_product(request.product_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return result
 
 
-@router.put("/{product_id}", response_model=Product)
-async def replace_product(product_id: str, payload: ProductCreate):
-    if payload.product_id != product_id:
-        raise HTTPException(status_code=422, detail="product_id must match the URL")
-    result = await update_product(product_id, payload.model_dump(exclude={"product_id"}))
+@router.put("/{product_id}", response_model=ProductUpdateResponse, summary="Update product", description="Update fields for one product.")
+async def update_catalog_product(product_id: str, payload: ProductUpdateRequest):
+    result = await update_product(product_id, payload.model_dump(exclude_unset=True))
     if result is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return result
 
 
-@router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_product(product_id: str):
-    if not await delete_product(product_id):
-        raise HTTPException(status_code=404, detail="Product not found")
+@router.delete("", response_model=ProductDeleteResponse, summary="Delete products", description="Delete products by a list of IDs.")
+async def remove_products(payload: ProductDeleteRequest):
+    return await delete_products(payload.product_ids)

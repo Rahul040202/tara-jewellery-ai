@@ -1,60 +1,103 @@
-"""Validated product API schemas."""
+"""Request and response models for product API operations."""
 
-from pathlib import PurePosixPath
-
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
-
-from app.models.product import Product
+from fastapi import UploadFile
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class ProductCreate(Product):
-    """A product supplied for insertion into the catalog."""
-
-    product_id: str = Field(min_length=1, max_length=128)
-
-    @model_validator(mode="after")
-    def validate_product_fields(self) -> "ProductCreate":
-        if not self.product_id.strip():
-            raise ValueError("product_id cannot be blank")
-        return self
-
-    @field_validator("image_path")
-    @classmethod
-    def validate_image_reference(cls, value: str | None) -> str | None:
-        if value is None:
-            return value
-        if len(value) > 2048:
-            raise ValueError("image_path must be at most 2048 characters")
-        suffix = PurePosixPath(value.split("?", 1)[0]).suffix.lower()
-        if suffix not in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
-            raise ValueError("image_path must reference a supported image file")
-        return value
+class ProductSchema(BaseModel):
+    product_id: str
+    name: str | None = None
+    category: str | None = None
+    target_gender: str | None = None
+    metal: str | None = None
+    metal_purity: str | None = None
+    gemstones: list[str] = Field(default_factory=list)
+    styles: list[str] = Field(default_factory=list)
+    occasion: list[str] = Field(default_factory=list)
+    price: float | None = None
+    size: str | None = None
+    weight_grams: float | None = None
+    description: str | None = None
 
 
-class ProductUpdate(BaseModel):
+class ProductCreateRequest(ProductSchema):
+    """Fields supplied when adding a product."""
+
+    # Set by the endpoint after saving the uploaded image.
+    image_path: str | None = None
+
+
+class ProductImportRequest(BaseModel):
+    """Workbook and image archive used for a bulk import."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    excel_file: UploadFile
+    images_zip: UploadFile
+
+
+class ProductUpdateRequest(BaseModel):
     """Fields that may be changed on an existing product."""
 
     model_config = ConfigDict(extra="allow")
 
-    name: str | None = Field(default=None, min_length=1, max_length=300)
-    category: str | None = Field(default=None, max_length=100)
+    name: str | None = None
+    category: str | None = None
     target_gender: str | None = None
     metal: str | None = None
     metal_purity: str | None = None
     gemstones: list[str] | None = None
     styles: list[str] | None = None
     occasion: list[str] | None = None
-    price: float | None = Field(default=None, ge=0)
+    price: float | None = None
     size: str | None = None
-    weight_grams: float | None = Field(default=None, ge=0)
-    image_path: str | None = None
+    weight_grams: float | None = None
     description: str | None = None
 
-    @model_validator(mode="after")
-    def require_update_fields(self) -> "ProductUpdate":
-        if not self.model_fields_set:
-            raise ValueError("At least one product field must be supplied")
-        return self
+
+class ProductDeleteRequest(BaseModel):
+    product_ids: list[str] = Field(description="List of product IDs to delete")
 
 
-ProductResponse = Product
+class ProductGetByIdRequest(BaseModel):
+    product_id: str = Field(description="Product ID to retrieve")
+
+
+class ProductListRequest(BaseModel):
+    limit: int = Field(default=50, ge=1, le=500)
+    skip: int = Field(default=0, ge=0)
+    category: str | None = None
+    metal: str | None = None
+    purity: str | None = None
+    occasion: str | None = None
+    min_price: float | None = Field(default=None, ge=0)
+    max_price: float | None = Field(default=None, ge=0)
+    sort_by: str = Field(default="name", pattern="^(name|price|category|weight_grams)$")
+    sort_order: int = Field(default=1, ge=-1, le=1)
+
+
+class ProductCreateResponse(BaseModel):
+    product_id: str
+    created: bool
+
+
+class ProductUpdateResponse(BaseModel):
+    product: ProductSchema
+
+
+class ProductGetByIdResponse(ProductSchema):
+    image_url: str | None = None
+
+
+class ProductListResponse(BaseModel):
+    products: list[ProductGetByIdResponse]
+
+
+class ProductDeleteResponse(BaseModel):
+    deleted: int
+    product_ids: list[str]
+
+
+class ProductImportResponse(BaseModel):
+    imported: bool
+    products: list[ProductSchema] | None = None

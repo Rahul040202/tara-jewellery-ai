@@ -27,7 +27,7 @@ services:
       - ./backend/scripts:/app/scripts
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
-      - ./Data/dataset/images:/app/data/images:ro
+      - ./Data/dataset/images:/app/data/images:rw
   mongodb:
     image: mongo:8
     container_name: jewellery-mongodb

@@ -1,6 +1,7 @@
 """ChromaDB operations for text representations of jewellery products."""
 
 import json
+from pathlib import Path
 from typing import Any
 
 from app.agents.embedding import TextEmbeddingAgent
@@ -40,6 +41,29 @@ class ProductTextsCollection(ChromaCollectionBase):
         ids, embeddings, documents, metadatas = await self._prepare_products(products)
         await self._upsert(COLLECTION_NAME, ids, embeddings, documents, metadatas)
         return len(products)
+
+    async def import_json(self, file_path: str | Path) -> int:
+        """Idempotently import products from a JSON array or products object."""
+        path = Path(file_path)
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+
+        if isinstance(payload, dict):
+            payload = payload.get("products")
+        if not isinstance(payload, list):
+            raise ValueError(
+                "JSON must contain an array of products or a "
+                "{'products': [...]} object"
+            )
+
+        products = [Product.model_validate(item) for item in payload]
+        ids = [product.product_id for product in products]
+        if any(not product_id.strip() for product_id in ids):
+            raise ValueError("Every product must have a non-empty 'product_id'")
+        if len(ids) != len(set(ids)):
+            raise ValueError("JSON contains duplicate product IDs")
+
+        return await self.upsert_products(products)
 
     async def update_product(
         self,

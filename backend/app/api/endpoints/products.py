@@ -10,6 +10,7 @@ from app.api.endpoints.helper import (
     save_import_images,
     save_product_image,
 )
+from app.models.product import Product
 from app.schemas.product import (
     ProductCreateRequest,
     ProductCreateResponse,
@@ -44,7 +45,8 @@ async def add_product(
     try:
         product_details = prepare_product(product_details)
         await save_product_image(product_details, image)
-        return await create_product(product_details)
+        product = await create_product(Product.model_validate(product_details.model_dump()))
+        return ProductCreateResponse(product_id=product.product_id, created=True)
     except DuplicateKeyError as exc:
         raise HTTPException(status_code=409, detail="Product ID already exists") from exc
 
@@ -58,7 +60,7 @@ async def import_products(
     products = parse_import_workbook(await import_request.excel_file.read())
     save_import_images(products, await import_request.images_zip.read())
     try:
-        saved = await create_products(products)
+        saved = await create_products([Product.model_validate(product.model_dump()) for product in products])
     except DuplicateKeyError as exc:
         raise HTTPException(status_code=409, detail="A product ID already exists") from exc
     return ProductImportResponse(imported=bool(saved), products=saved)
@@ -122,9 +124,10 @@ async def update_catalog_product(product_id: str, payload: ProductUpdateRequest)
     result = await update_product(product_id, payload.model_dump(exclude_unset=True))
     if result is None:
         raise HTTPException(status_code=404, detail="Product not found")
-    return result
+    return ProductUpdateResponse(product=result)
 
 
 @router.delete("", response_model=ProductDeleteResponse, summary="Delete products", description="Delete products by a list of IDs.")
 async def remove_products(payload: ProductDeleteRequest):
-    return await delete_products(payload.product_ids)
+    deleted, product_ids = await delete_products(payload.product_ids)
+    return ProductDeleteResponse(deleted=deleted, product_ids=product_ids)

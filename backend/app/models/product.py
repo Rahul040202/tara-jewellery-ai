@@ -19,7 +19,7 @@ class Product(BaseModel):
     price: float | None = Field(default=None, ge=0)
     size: str | None = None
     weight_grams: float | None = Field(default=None, ge=0)
-    image_path: str | None = None
+    image_url: str | None = None
     description: str | None = None
 
     @classmethod

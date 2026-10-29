@@ -3,6 +3,8 @@
 from fastapi import UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.product import Product
+
 
 class ProductSchema(BaseModel):
     product_id: str
@@ -22,9 +24,6 @@ class ProductSchema(BaseModel):
 
 class ProductCreateRequest(ProductSchema):
     """Fields supplied when adding a product."""
-
-    # Set by the endpoint after saving the uploaded image.
-    image_path: str | None = None
 
 
 class ProductImportRequest(BaseModel):
@@ -82,15 +81,15 @@ class ProductCreateResponse(BaseModel):
 
 
 class ProductUpdateResponse(BaseModel):
-    product: ProductSchema
+    product: Product
 
 
-class ProductGetByIdResponse(ProductSchema):
-    image_url: str | None = None
+class ProductGetByIdResponse(Product):
+    pass
 
 
 class ProductListResponse(BaseModel):
-    products: list[ProductGetByIdResponse]
+    products: list[Product]
 
 
 class ProductDeleteResponse(BaseModel):
@@ -100,4 +99,4 @@ class ProductDeleteResponse(BaseModel):
 
 class ProductImportResponse(BaseModel):
     imported: bool
-    products: list[ProductSchema] | None = None
+    products: list[Product] | None = None

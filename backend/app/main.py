@@ -7,12 +7,14 @@ from app.agents.embedding import TextEmbeddingAgent
 from app.api.router import api_router
 from app.api.endpoints.helper import IMAGE_ROOT
 from app.db import ChromaDB, MongoDB
+from app.llm import load_model
 from app.services.product_service import product_service
 from app.services.search_service import search_service
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await load_model()
     embedding_agent = TextEmbeddingAgent()
     await embedding_agent.load_model()
     app.state.text_embedding_agent = embedding_agent

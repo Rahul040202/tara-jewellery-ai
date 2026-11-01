@@ -143,6 +143,28 @@ Example:
 * **SQLite** (Prototype)
 * **PostgreSQL** (Production)
 
+## Run the local Qwen 3 assistant
+
+The API uses the Ollama Python client to call `qwen3:4b`. Docker Compose starts an
+Ollama server, downloads the model into the persistent `ollama_data` volume, and only
+then starts the API. The first startup needs an internet connection and downloads about
+2.5 GB of model data. [Ollama's model library lists the `qwen3:4b` tag and its size.](https://ollama.com/library/qwen3%3A4b)
+
+Create the `.env` file expected by the API service (it can be empty if no additional
+settings are needed), then run:
+
+```bash
+docker compose up --build
+```
+
+The API is available at `http://localhost:8000`; Ollama is available at
+`http://localhost:11434`. To choose a different Ollama model tag, set `OLLAMA_MODEL`
+in `.env` before starting Compose. The default is `qwen3:4b`.
+
+For running the API outside Compose, install `backend/requirements.txt` and set
+`OLLAMA_BASE_URL` (default `http://localhost:11434`) and `OLLAMA_MODEL` in the
+environment. Start Ollama separately and pull the model with `ollama pull qwen3:4b`.
+
 ---
 
 ## Recommendation Pipeline

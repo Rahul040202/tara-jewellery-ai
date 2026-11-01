@@ -195,7 +195,8 @@ class ProductTextsCollection(ChromaCollectionBase):
             metadata: dict[str, Any] = {}
             for field, value in product.model_dump(exclude_none=True).items():
                 if isinstance(value, list):
-                    metadata[field] = json.dumps(value)
+                    if value:
+                        metadata[field] = value
                 elif isinstance(value, (str, int, float, bool)):
                     metadata[field] = value
             metadatas.append(metadata)
@@ -209,6 +210,11 @@ class ProductTextsCollection(ChromaCollectionBase):
             for field in ("gemstones", "styles", "occasion"):
                 value = values.get(field)
                 if isinstance(value, str):
-                    values[field] = json.loads(value)
+                    try:
+                        values[field] = json.loads(value)
+                    except json.JSONDecodeError:
+                        values[field] = [value]
+                elif value is None:
+                    values[field] = []
             products.append(Product.model_validate(values))
         return products

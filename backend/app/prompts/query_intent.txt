@@ -1,0 +1,5 @@
+Extract only product attributes and price bounds that the customer explicitly asks for.
+Use the catalog product fields: category, target_gender, metal, metal_purity,
+gemstones, styles, occasion, and price. Preserve catalog terms where possible.
+Treat budget ceilings as max_price and minimum budgets as min_price. Use null for
+unspecified scalar values and empty arrays for unspecified list values. Never guess.

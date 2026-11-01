@@ -13,11 +13,16 @@ services:
       MONGODB_URI: mongodb://mongodb:27017
       CHROMADB_HOST: chromadb
       CHROMADB_PORT: 8000
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-300}
     depends_on:
       mongodb:
         condition: service_healthy
       chromadb:
         condition: service_started
+      ollama-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
     volumes:
@@ -28,6 +33,31 @@ services:
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
       - ./Data/dataset/images:/app/data/images:rw
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: tara-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: tara-ollama-model-init
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+    depends_on:
+      ollama:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        until ollama list >/dev/null 2>&1; do sleep 2; done;
+        ollama pull "$${OLLAMA_MODEL}"
+    restart: "no"
   mongodb:
     image: mongo:8
     container_name: jewellery-mongodb
@@ -54,3 +84,4 @@ services:
 volumes:
   mongo_data:
   chroma_data:
+  ollama_data:

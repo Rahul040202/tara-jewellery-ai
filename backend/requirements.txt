@@ -8,6 +8,7 @@ sentence-transformers>=2.2.0
 chromadb==1.5.9
 openpyxl>=3.1.0
 python-multipart>=0.0.9
+ollama>=0.5.4
 # Tests
 pytest>=8.0.0
 pytest-asyncio>=0.23.0

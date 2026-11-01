@@ -1,0 +1,63 @@
+"""Tests for extracting structured product intent from customer queries."""
+
+from unittest.mock import AsyncMock
+
+import pytest
+from pydantic import ValidationError
+
+from app.agents import intent_extraction_agent
+from app.schemas.query_intent import QueryIntent
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "query, response, expected",
+    [
+        ("22k gold bangles for women", '{"category":"Bangles","target_gender":"Women","metal":"Gold","metal_purity":"22K"}', {"category": "Bangles", "target_gender": "Women", "metal": "Gold", "metal_purity": "22K"}),
+        ("diamond rings for men", '{"category":"Rings","target_gender":"Men","gemstones":["Diamond"]}', {"category": "Rings", "target_gender": "Men", "gemstones": ["Diamond"]}),
+        ("small gold earrings for kids", '{"category":"Earrings","target_gender":"Kids","metal":"Gold"}', {"category": "Earrings", "target_gender": "Kids", "metal": "Gold"}),
+        ("a necklace for women", '{"category":"Necklaces","target_gender":"Women"}', {"category": "Necklaces", "target_gender": "Women"}),
+        ("gold pendant under 10k", '{"category":"Pendants","metal":"Gold","max_price":10000}', {"category": "Pendants", "metal": "Gold", "max_price": 10000}),
+        ("bracelets between 5k and 20k", '{"category":"Bracelets","min_price":5000,"max_price":20000}', {"category": "Bracelets", "min_price": 5000, "max_price": 20000}),
+        ("22k gold rings", '{"category":"Rings","metal":"Gold","metal_purity":"22K"}', {"category": "Rings", "metal": "Gold", "metal_purity": "22K"}),
+        ("18k diamond earrings", '{"category":"Earrings","metal_purity":"18K","gemstones":["Diamond"]}', {"category": "Earrings", "metal_purity": "18K", "gemstones": ["Diamond"]}),
+        ("14k gold necklace for her", '{"category":"Necklaces","target_gender":"Women","metal":"Gold","metal_purity":"14K"}', {"category": "Necklaces", "target_gender": "Women", "metal": "Gold", "metal_purity": "14K"}),
+        ("9k gold bracelet below 25K", '{"category":"Bracelets","metal":"Gold","metal_purity":"9K","max_price":25000}', {"category": "Bracelets", "metal": "Gold", "metal_purity": "9K", "max_price": 25000}),
+        ("diamond pendant for a special occasion", '{"category":"Pendants","gemstones":["Diamond"],"occasion":["Special Occasion"]}', {"category": "Pendants", "gemstones": ["Diamond"], "occasion": ["Special Occasion"]}),
+        ("everyday earrings under 8000", '{"category":"Earrings","occasion":["Everyday Wear"],"max_price":8000}', {"category": "Earrings", "occasion": ["Everyday Wear"], "max_price": 8000}),
+        ("bridal necklace with stones", '{"category":"Necklaces","gemstones":["Stone"],"occasion":["Bridal Wear"]}', {"category": "Necklaces", "gemstones": ["Stone"], "occasion": ["Bridal Wear"]}),
+        ("modern style bangles", '{"category":"Bangles","styles":["Modern"]}', {"category": "Bangles", "styles": ["Modern"]}),
+        ("traditional gold earrings for women", '{"category":"Earrings","target_gender":"Women","metal":"Gold","styles":["Traditional"]}', {"category": "Earrings", "target_gender": "Women", "metal": "Gold", "styles": ["Traditional"]}),
+        ("unisex gold pendant", '{"category":"Pendants","target_gender":"Unisex","metal":"Gold"}', {"category": "Pendants", "target_gender": "Unisex", "metal": "Gold"}),
+        ("rings from 10000 upwards", '{"category":"Rings","min_price":10000}', {"category": "Rings", "min_price": 10000}),
+        ("show me jewelry", '{"gemstones":[],"styles":[],"occasion":[]}', {}),
+        ("gold bangles with diamonds below 75000", '{"category":"Bangles","metal":"Gold","gemstones":["Diamond"],"max_price":75000}', {"category": "Bangles", "metal": "Gold", "gemstones": ["Diamond"], "max_price": 75000}),
+        ("silver earrings", '{"category":"Earrings","gemstones":[],"styles":[],"occasion":[]}', {"category": "Earrings"}),
+    ],
+)
+async def test_extract_query_intent_cases(query, response, expected, monkeypatch):
+    mock_chat = AsyncMock(return_value=response)
+    monkeypatch.setattr(intent_extraction_agent, "chat", mock_chat)
+
+    result = await intent_extraction_agent.extract_query_intent(query)
+
+    assert result == QueryIntent(**expected)
+    mock_chat.assert_awaited_once()
+    messages = mock_chat.await_args.args[0]
+    assert messages[0]["role"] == "system"
+    assert "/no_think" in messages[0]["content"]
+    assert messages[1] == {
+        "role": "user",
+        "content": f"Customer query:\n{query}",
+    }
+    assert mock_chat.await_args.kwargs["format"] == QueryIntent.model_json_schema()
+    assert mock_chat.await_args.kwargs["options"] == {"temperature": 0}
+
+
+@pytest.mark.asyncio
+async def test_extract_query_intent_rejects_invalid_model_response(monkeypatch):
+    mock_chat = AsyncMock(return_value='{"category":"tiaras"}')
+    monkeypatch.setattr(intent_extraction_agent, "chat", mock_chat)
+
+    with pytest.raises(ValidationError):
+        await intent_extraction_agent.extract_query_intent("Find a tiara")

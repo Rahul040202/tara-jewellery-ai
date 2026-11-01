@@ -8,5 +8,5 @@ from app.api.endpoints.recommendations import router as recommendations_router
 
 api_router = APIRouter()
 api_router.include_router(products_router)
-# api_router.include_router(chat_router)
+api_router.include_router(chat_router)
 api_router.include_router(recommendations_router)

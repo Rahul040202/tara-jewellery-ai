@@ -10,7 +10,7 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 class RecommendationRequest(BaseModel):
     query: str = Field(min_length=1)
-    limit: int = Field(default=8, ge=1, le=50)
+    limit: int = Field(default=10, ge=1, le=50)
 
 
 @router.post("")

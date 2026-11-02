@@ -68,7 +68,10 @@ class ProductListRequest(BaseModel):
     category: str | None = None
     metal: str | None = None
     purity: str | None = None
-    occasion: str | None = None
+    target_gender: str | None = None
+    gemstones: list[str] = Field(default_factory=list)
+    styles: list[str] = Field(default_factory=list)
+    occasion: list[str] = Field(default_factory=list)
     min_price: float | None = Field(default=None, ge=0)
     max_price: float | None = Field(default=None, ge=0)
     sort_by: str = Field(default="name", pattern="^(name|price|category|weight_grams)$")

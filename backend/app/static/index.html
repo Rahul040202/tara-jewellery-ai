@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f4f6">
+  <meta name="description" content="Describe an occasion, a gemstone or a budget and Tara will suggest fine jewellery to match.">
+  <title>Tara | Fine jewellery concierge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+  <!-- Icon sprite: referenced by app.js and the markup below -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-gem" viewBox="0 0 120 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M30 10H90L112 38L60 104L8 38Z M8 38H112 M30 10L42 38L60 10L78 38L90 10 M42 38L60 104L78 38"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.3 3.5 4.2 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/>
+    </symbol>
+    <symbol id="i-heart-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.3 3.5 4.2 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/>
+    </symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#prompt">Skip to the message box</a>
+
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Tara, fine jewellery">
+        <svg class="brand-gem" viewBox="0 0 120 110" aria-hidden="true"><use href="#i-gem"/></svg>
+        <span class="brand-name">Tara</span>
+        <span class="brand-sub">Fine jewellery</span>
+      </a>
+      <nav class="top-actions" aria-label="Chat actions">
+        <a class="top-link" id="contact" href="#" hidden>Talk to a jeweller</a>
+        <button class="top-btn" id="new-chat" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span>
+        </button>
+        <button class="top-btn" id="open-saved" type="button" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span>Saved</span>
+          <span class="count" id="saved-count" hidden>0</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="stage" id="stage">
+      <div class="column">
+
+        <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+          <svg class="welcome-gem" viewBox="0 0 120 110" aria-hidden="true">
+            <defs>
+              <clipPath id="gem-clip"><path d="M30 10H90L112 38L60 104L8 38Z"/></clipPath>
+              <linearGradient id="gem-base" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#2A4BAA"/><stop offset="1" stop-color="#0A1A52"/>
+              </linearGradient>
+              <linearGradient id="gem-shine" x1="0" x2="1">
+                <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+                <stop offset=".5" stop-color="#fff" stop-opacity=".9"/>
+                <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M30 10H90L112 38L60 104L8 38Z" fill="url(#gem-base)"/>
+            <g fill="#fff">
+              <path d="M30 10L42 38L8 38Z" opacity=".16"/>
+              <path d="M30 10L60 10L42 38Z" opacity=".05"/>
+              <path d="M60 10L78 38L42 38Z" opacity=".26"/>
+              <path d="M60 10L90 10L78 38Z" opacity=".1"/>
+              <path d="M90 10L112 38L78 38Z" opacity=".2"/>
+              <path d="M8 38L42 38L60 104Z" opacity=".07"/>
+              <path d="M78 38L112 38L60 104Z" opacity=".15"/>
+            </g>
+            <g clip-path="url(#gem-clip)"><g class="glint"><rect x="-40" y="0" width="26" height="110" fill="url(#gem-shine)" transform="skewX(-18)"/></g></g>
+            <use href="#i-gem" width="120" height="110" style="color:#D6B24A" stroke-width="1.6"/>
+          </svg>
+
+          <h1 id="welcome-title">Tell me what you have in mind.</h1>
+          <p class="lead">An occasion, a gemstone or a budget is enough. I’ll look through the Tara collection and suggest pieces to match.</p>
+
+          <div class="picks">
+            <div class="pick-group" role="group" aria-labelledby="pick-occasion">
+              <h2 id="pick-occasion">Occasion</h2>
+              <div class="chip-row">
+                <button class="chip" type="button" data-prompt="Something special for an anniversary">Anniversary</button>
+                <button class="chip" type="button" data-prompt="Jewellery to wear to a wedding">Wedding</button>
+                <button class="chip" type="button" data-prompt="Something elegant for an evening out">Evening out</button>
+                <button class="chip" type="button" data-prompt="Jewellery I can wear every day">Every day</button>
+              </div>
+            </div>
+            <div class="pick-group" role="group" aria-labelledby="pick-stone">
+              <h2 id="pick-stone">Gemstone</h2>
+              <div class="chip-row">
+                <button class="chip" type="button" data-prompt="A sapphire ring for an evening out"><i class="dot" style="--gem:#1F3F9E"></i>Sapphire</button>
+                <button class="chip" type="button" data-prompt="Show me ruby jewellery"><i class="dot" style="--gem:#B3122A"></i>Ruby</button>
+                <button class="chip" type="button" data-prompt="Show me emerald jewellery"><i class="dot" style="--gem:#0E7A3E"></i>Emerald</button>
+                <button class="chip" type="button" data-prompt="Show me diamond jewellery"><i class="dot" style="--gem:#BFD3E6"></i>Diamond</button>
+              </div>
+            </div>
+            <div class="pick-group" role="group" aria-labelledby="pick-budget">
+              <h2 id="pick-budget">Budget</h2>
+              <div class="chip-row">
+                <button class="chip" type="button" data-prompt="Gold jewellery under ₹25,000">Under ₹25,000</button>
+                <button class="chip" type="button" data-prompt="Everyday gold hoops under ₹50,000">Under ₹50,000</button>
+                <button class="chip" type="button" data-prompt="Fine jewellery under ₹1,00,000">Under ₹1,00,000</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation"></div>
+        <div id="bottom"></div>
+      </div>
+    </main>
+
+    <footer class="composer-wrap">
+      <form class="composer" id="composer" autocomplete="off">
+        <label class="sr-only" for="prompt">Describe the piece you’re looking for</label>
+        <textarea id="prompt" rows="1" placeholder="Describe the piece you’re after…" enterkeyhint="send"></textarea>
+        <button id="send" type="submit" aria-label="Send message" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+        </button>
+      </form>
+      <p class="note">Suggestions are drawn from the Tara collection.</p>
+    </footer>
+  </div>
+
+  <!-- One side panel serves both piece details and saved pieces -->
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <button class="icon-btn" id="sheet-back" type="button" hidden aria-label="Back to saved pieces">
+        <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
+      </button>
+      <h2 id="sheet-title">Saved pieces</h2>
+      <button class="icon-btn" id="sheet-close" type="button" aria-label="Close">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+  </dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

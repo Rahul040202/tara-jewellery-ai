@@ -18,7 +18,7 @@ class SearchService:
         self,
         query: str,
         *,
-        limit: int = 8,
+        limit: int = 10,
         intent: QueryIntent | None = None,
     ) -> list[Product]:
         if limit < 1:
@@ -107,7 +107,7 @@ def _matches_intent(product: Product, intent: QueryIntent) -> bool:
 
 async def search_products(
     query: str,
-    limit: int = 8,
+    limit: int = 10,
     *,
     intent: QueryIntent | None = None,
 ) -> list[Product]:

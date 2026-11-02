@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.agents.embedding import TextEmbeddingAgent
@@ -42,3 +44,11 @@ app = FastAPI(
 
 app.include_router(api_router, prefix="/api")
 app.mount("/images", StaticFiles(directory=str(IMAGE_ROOT), check_dir=False), name="product-images")
+
+STATIC_ROOT = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_ROOT)), name="frontend-static")
+
+
+@app.get("/", include_in_schema=False)
+async def frontend() -> FileResponse:
+    return FileResponse(STATIC_ROOT / "index.html")

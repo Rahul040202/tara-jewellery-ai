@@ -1,0 +1,685 @@
+/* Tara: fine jewellery concierge (front end)
+   Backend contract is unchanged: POST {API_URL}/api/chat with { message }, streamed back as
+   server-sent events of type "recommendations", "token" or "error". */
+
+const API_URL = window.TARA_API_URL || window.location.origin;
+const STORE_KEY = 'tara.saved.v1';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+
+const stage = $('#stage');
+const messagesEl = $('#messages');
+const welcome = $('#welcome');
+const form = $('#composer');
+const input = $('#prompt');
+const sendButton = $('#send');
+const sheet = $('#sheet');
+const sheetTitle = $('#sheet-title');
+const sheetBody = $('#sheet-body');
+const sheetBack = $('#sheet-back');
+const savedCount = $('#saved-count');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let busy = false;
+let controller = null;
+let requestId = 0;
+let pinned = true;          // is the reader at the bottom of the conversation?
+let currentBase = '';       // the query that follow-up chips build on
+let sheetState = null;      // { type: 'saved' } | { type: 'detail', product, back }
+
+const saved = loadSaved();
+
+/* ---------- Small helpers ---------- */
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function icon(name, className = 'icon') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#${name}`);
+  svg.append(use);
+  return svg;
+}
+
+const titleCase = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+const productKey = p => String(p.product_id ?? p.name ?? '');
+const metalLine = p => [p.metal_purity, p.metal].filter(Boolean).join(' ') || titleCase(p.category) || 'Fine jewellery';
+
+function formatPrice(price) {
+  return price == null ? null : `₹${Number(price).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+}
+
+function imageFor(product) {
+  const category = (product.category || '').toLowerCase();
+  const imageId = product.image_id || product.product_id;
+  const url = imageId && category
+    ? `${API_URL}/images/${encodeURIComponent(category)}/${encodeURIComponent(imageId)}.jpg`
+    : product.image_url || '';
+  return url ? url.replace('http://localhost:8000', API_URL) : '';
+}
+
+const GEM_COLORS = {
+  sapphire: '#1F3F9E', ruby: '#B3122A', emerald: '#0E7A3E', diamond: '#BFD3E6',
+  amethyst: '#7B4BB0', pearl: '#E6DFCF', topaz: '#E3A72F', garnet: '#7F1020',
+  opal: '#B9D8E8', turquoise: '#3BB5A9', aquamarine: '#7FD1D6', tanzanite: '#4B4FB3',
+};
+function gemColor(name) {
+  const n = String(name).toLowerCase();
+  const hit = Object.keys(GEM_COLORS).find(key => n.includes(key));
+  return hit ? GEM_COLORS[hit] : '#C29B2E';
+}
+
+function gemTag(name) {
+  const tag = el('span', 'tag');
+  const dot = el('i', 'gem-dot');
+  dot.style.setProperty('--gem', gemColor(name));
+  tag.append(dot, document.createTextNode(titleCase(String(name))));
+  return tag;
+}
+
+/* ---------- Saved pieces (kept in this browser) ---------- */
+
+const SNAPSHOT_FIELDS = ['product_id', 'name', 'category', 'metal', 'metal_purity', 'price', 'gemstones', 'styles', 'description', 'image_url'];
+function snapshot(product) {
+  const out = {};
+  SNAPSHOT_FIELDS.forEach(f => { if (product[f] != null) out[f] = product[f]; });
+  return out;
+}
+
+function loadSaved() {
+  try {
+    const list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    return new Map(list.map(p => [productKey(p), p]));
+  } catch { return new Map(); }
+}
+function persistSaved() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify([...saved.values()])); } catch { /* storage unavailable */ }
+}
+
+function toggleSaved(product) {
+  const key = productKey(product);
+  if (saved.has(key)) saved.delete(key); else saved.set(key, snapshot(product));
+  persistSaved();
+  syncSaved();
+}
+
+function syncSaved() {
+  savedCount.textContent = saved.size;
+  savedCount.hidden = saved.size === 0;
+  document.querySelectorAll('[data-save-key]').forEach(btn => {
+    const on = saved.has(btn.dataset.saveKey);
+    btn.setAttribute('aria-pressed', String(on));
+    const label = btn.querySelector('.save-label');
+    if (label) label.textContent = on ? 'Saved' : 'Save';
+  });
+  if (sheet.open && sheetState?.type === 'saved') renderSaved();
+}
+
+function buildSaveButton(product) {
+  const btn = el('button', 'save-btn');
+  btn.type = 'button';
+  btn.dataset.saveKey = productKey(product);
+  btn.setAttribute('aria-pressed', String(saved.has(productKey(product))));
+  btn.setAttribute('aria-label', `Save ${product.name || 'this piece'}`);
+  btn.append(icon('i-heart', 'icon i-off'), icon('i-heart-fill', 'icon i-on'));
+  btn.addEventListener('click', event => {
+    event.stopPropagation();
+    toggleSaved(product);
+    btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+  });
+  return btn;
+}
+
+/* ---------- Scrolling ---------- */
+
+stage.addEventListener('scroll', () => {
+  pinned = stage.scrollHeight - stage.scrollTop - stage.clientHeight < 140;
+}, { passive: true });
+
+function scrollToBottom({ force = false, smooth = false } = {}) {
+  if (!force && !pinned) return;
+  stage.scrollTo({ top: stage.scrollHeight, behavior: smooth && !reduceMotion.matches ? 'smooth' : 'auto' });
+}
+
+/* ---------- Light, safe formatting for assistant text ---------- */
+
+function inline(parent, text) {
+  text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g).forEach(part => {
+    if (!part) return;
+    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) parent.append(el('strong', '', part.slice(2, -2)));
+    else if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) parent.append(el('em', '', part.slice(1, -1)));
+    else parent.append(document.createTextNode(part));
+  });
+}
+
+function renderRich(target, text) {
+  const frag = document.createDocumentFragment();
+  text.replace(/\r/g, '').trim().split(/\n{2,}/).forEach(block => {
+    const lines = block.split('\n').filter(l => l.trim());
+    if (!lines.length) return;
+    const bullet = /^\s*[-*•]\s+/;
+    const numbered = /^\s*\d+[.)]\s+/;
+    if (lines.every(l => bullet.test(l))) {
+      const ul = el('ul');
+      lines.forEach(l => { const li = el('li'); inline(li, l.replace(bullet, '')); ul.append(li); });
+      frag.append(ul);
+    } else if (lines.every(l => numbered.test(l))) {
+      const ol = el('ol');
+      lines.forEach(l => { const li = el('li'); inline(li, l.replace(numbered, '')); ol.append(li); });
+      frag.append(ol);
+    } else {
+      const p = el('p');
+      lines.forEach((l, i) => { if (i) p.append(document.createElement('br')); inline(p, l.replace(/^#{1,6}\s+/, '')); });
+      frag.append(p);
+    }
+  });
+  target.replaceChildren(frag);
+}
+
+/* ---------- Product cards ---------- */
+
+function buildPhoto(product, extraClass = '') {
+  const photo = el('div', `product-photo ${extraClass}`.trim());
+  const fallback = el('div', 'photo-fallback');
+  fallback.append(icon('i-gem', 'fallback-gem'));
+  photo.append(fallback);
+  const src = imageFor(product);
+  if (src) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('load', () => photo.classList.add('loaded'));
+    img.addEventListener('error', () => img.remove());
+    img.src = src;
+    photo.append(img);
+  }
+  return photo;
+}
+
+function buildPrice(product, className) {
+  const price = formatPrice(product.price);
+  const node = el('span', `${className}${price ? '' : ' request'}`, price || 'Price on request');
+  return node;
+}
+
+function renderProduct(product, { featured = false, badge = false, index = 0 } = {}) {
+  const card = el('article', `product-card${featured ? ' featured' : ''}`);
+  card.dataset.productId = String(product.product_id ?? '');
+  card.style.setProperty('--i', index);
+
+  const photo = buildPhoto(product);
+  if (badge) {
+    const b = el('span', 'badge');
+    b.append(icon('i-spark'), document.createTextNode('Best match'));
+    photo.append(b);
+  }
+  photo.append(buildSaveButton(product));
+
+  const info = el('div', 'product-info');
+  info.append(el('p', 'metal', metalLine(product)));
+  info.append(el('h3', '', product.name || 'A timeless piece'));
+  if (featured && product.description) info.append(el('p', 'product-description', clean(product.description)));
+
+  const tags = el('div', 'tag-row');
+  (product.gemstones || []).slice(0, 2).forEach(g => tags.append(gemTag(g)));
+  (product.styles || []).slice(0, 1).forEach(s => tags.append(el('span', 'tag', titleCase(String(s)))));
+  if (tags.children.length) info.append(tags);
+
+  const foot = el('div', 'product-foot');
+  const details = el('button', 'details-btn', 'View more');
+  details.type = 'button';
+  details.setAttribute('aria-label', `View details for ${product.name || 'this piece'}`);
+  foot.append(buildPrice(product, 'product-price'), details);
+  info.append(foot);
+
+  card.append(photo, info);
+  card.addEventListener('click', () => openDetail(product));
+  return card;
+}
+
+function showProducts(reply, products, filters = {}) {
+  if (!products.length) return 0;
+  const block = el('section', 'recommendation-block');
+  block.setAttribute('aria-label', 'Recommended pieces');
+
+  const heading = el('div', 'results-heading');
+  heading.append(el('p', 'results-title', `${products.length} ${products.length === 1 ? 'piece' : 'pieces'} for you`), el('span', 'rule'));
+
+  const grid = el('div', 'product-grid');
+  products.forEach((product, index) => grid.append(renderProduct(product, {
+    featured: index === 0,
+    badge: index === 0 && products.length > 1,
+    index,
+  })));
+
+  block.append(heading, grid);
+  if (products.length >= 10) {
+    const moreWrap = el('div', 'load-more-wrap');
+    const more = el('button', 'load-more-btn', 'Load more pieces');
+    more.type = 'button';
+    const page = { skip: products.length, filters };
+    more.addEventListener('click', () => loadMoreProducts(more, grid, heading, page));
+    moreWrap.append(more);
+    block.append(moreWrap);
+  }
+  reply.content.append(block);
+  scrollToBottom();
+  return products.length;
+}
+
+async function loadMoreProducts(button, grid, heading, page) {
+  const currentCount = grid.children.length;
+  const limit = 9;
+  const params = new URLSearchParams({ limit: String(limit), skip: String(page.skip) });
+  const queryNames = {
+    category: 'category', target_gender: 'target_gender', metal: 'metal',
+    metal_purity: 'purity', min_price: 'min_price', max_price: 'max_price',
+    gemstones: 'gemstones', styles: 'styles', occasion: 'occasion',
+  };
+  Object.entries(page.filters || {}).forEach(([key, value]) => {
+    const queryName = queryNames[key];
+    if (!queryName || value == null || value === '') return;
+    (Array.isArray(value) ? value : [value]).forEach(item => params.append(queryName, String(item)));
+  });
+  button.disabled = true;
+  button.textContent = 'Show more pieces';
+  try {
+    const response = await fetch(`${API_URL}/api/products?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error('Could not show more pieces. Please try again.');
+    const payload = await response.json();
+    const products = payload.products || [];
+    const seen = new Set([...grid.children].map(card => card.dataset.productId));
+    const next = products.filter(product => !seen.has(String(product.product_id)));
+    next.forEach((product, index) => {
+      const card = renderProduct(product, { index: currentCount + index });
+      card.dataset.productId = product.product_id;
+      grid.append(card);
+    });
+    page.skip += products.length;
+    heading.querySelector('.results-title').textContent = `${grid.children.length} ${grid.children.length === 1 ? 'piece' : 'pieces'} for you`;
+    if (products.length < limit || page.skip >= 500) {
+      button.closest('.load-more-wrap').remove();
+    } else {
+      button.disabled = false;
+      button.textContent = 'Show more pieces';
+    }
+    scrollToBottom();
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = error.message || 'Try loading more';
+  }
+}
+
+/* ---------- Side panel: piece details and saved pieces ---------- */
+
+function openSheet(state) {
+  sheetState = state;
+  renderSheet();
+  if (!sheet.open) sheet.showModal();
+  sheetBody.scrollTop = 0;
+}
+
+function renderSheet() {
+  if (sheetState.type === 'saved') renderSaved();
+  else renderDetail(sheetState.product, sheetState.back, sheetState);
+}
+
+async function openDetail(product, back = false) {
+  const productId = product.product_id;
+  const state = { type: 'detail', product, back, loading: Boolean(productId), error: null };
+  openSheet(state);
+  if (!productId) return;
+
+  try {
+    const response = await fetch(`${API_URL}/api/products/${encodeURIComponent(productId)}`);
+    if (!response.ok) throw new Error(response.status === 404 ? 'This piece is no longer in the catalogue.' : 'Could not load full product details.');
+    const details = await response.json();
+    if (sheetState === state) {
+      state.product = details;
+      state.loading = false;
+      renderSheet();
+    }
+  } catch (error) {
+    if (sheetState === state) {
+      state.loading = false;
+      state.error = error.message;
+      renderSheet();
+    }
+  }
+}
+
+function specRow(label, value) {
+  const row = el('div', 'spec-row');
+  const dd = el('dd');
+  if (typeof value === 'string') dd.textContent = value; else dd.append(...value);
+  row.append(el('dt', '', label), dd);
+  return row;
+}
+
+function renderDetail(product, back, state = {}) {
+  sheetTitle.textContent = 'Piece details';
+  sheetBack.hidden = !back;
+
+  const name = product.name || 'this piece';
+  const frag = document.createDocumentFragment();
+  frag.append(buildPhoto(product, 'detail-photo'));
+
+  const text = el('div', 'detail-text');
+  text.append(el('p', 'metal', metalLine(product)));
+  text.append(el('h3', 'detail-name', product.name || 'A timeless piece'));
+  text.append(buildPrice(product, 'detail-price'));
+  if (product.description) text.append(el('p', 'detail-desc', clean(product.description)));
+
+  const specs = el('dl', 'specs');
+  const omitted = new Set(['_id', 'product_id', 'name', 'price', 'description', 'image_url']);
+  Object.entries(product).forEach(([key, value]) => {
+    if (omitted.has(key) || value == null || value === '' || (Array.isArray(value) && !value.length)) return;
+    const label = key.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+    const formatted = Array.isArray(value)
+      ? value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).join(', ')
+      : typeof value === 'object' ? JSON.stringify(value) : String(value);
+    specs.append(specRow(label, formatted));
+  });
+  if (specs.children.length) text.append(specs);
+  frag.append(text);
+  if (state.loading) frag.append(el('p', 'detail-status', 'Loading full product details…'));
+  else if (state.error) frag.append(el('p', 'detail-status', state.error));
+
+  const actions = el('div', 'sheet-actions');
+  const ask = el('button', 'btn btn-primary', 'Ask about this piece');
+  ask.type = 'button';
+  ask.addEventListener('click', () => { sheet.close(); sendMessage(`Tell me more about the ${name}.`, { interrupt: true }); });
+
+  const save = el('button', 'btn');
+  save.type = 'button';
+  save.dataset.saveKey = productKey(product);
+  save.setAttribute('aria-pressed', String(saved.has(productKey(product))));
+  save.append(icon('i-heart', 'icon i-off'), icon('i-heart-fill', 'icon i-on'), el('span', 'save-label', saved.has(productKey(product)) ? 'Saved' : 'Save'));
+  save.addEventListener('click', () => toggleSaved(product));
+
+  const similar = el('button', 'btn', 'Show similar');
+  similar.type = 'button';
+  similar.addEventListener('click', () => { sheet.close(); sendMessage(`Show me pieces similar to the ${name}.`, { interrupt: true }); });
+
+  actions.append(ask, save, similar);
+  frag.append(actions);
+  sheetBody.replaceChildren(frag);
+}
+
+function renderSaved() {
+  sheetTitle.textContent = 'Saved pieces';
+  sheetBack.hidden = true;
+
+  if (!saved.size) {
+    const empty = el('div', 'empty');
+    empty.append(icon('i-gem', 'icon'), el('h3', '', 'Nothing saved yet'), el('p', '', 'Tap the heart on any piece to keep it here while you keep looking.'));
+    sheetBody.replaceChildren(empty);
+    return;
+  }
+
+  const list = el('ul', 'saved-list');
+  [...saved.values()].reverse().forEach(product => {
+    const li = el('li', 'saved-item');
+    li.append(buildPhoto(product));
+
+    const meta = el('div', 'saved-meta');
+    const open = el('button', 'open-btn');
+    open.type = 'button';
+    open.append(el('strong', '', product.name || 'A timeless piece'));
+    meta.append(open, el('span', '', [metalLine(product), formatPrice(product.price)].filter(Boolean).join(', ')));
+    li.append(meta);
+
+    const remove = el('button', 'icon-btn remove-btn');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove ${product.name || 'this piece'} from saved`);
+    remove.append(icon('i-heart-fill'));
+    remove.addEventListener('click', event => { event.stopPropagation(); toggleSaved(product); });
+    li.append(remove);
+
+    li.addEventListener('click', () => openDetail(product, true));
+    list.append(li);
+  });
+  sheetBody.replaceChildren(list);
+}
+
+sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
+$('#sheet-close').addEventListener('click', () => sheet.close());
+sheetBack.addEventListener('click', () => openSheet({ type: 'saved' }));
+$('#open-saved').addEventListener('click', () => openSheet({ type: 'saved' }));
+
+/* ---------- Conversation ---------- */
+
+function addMessage(role, text = '') {
+  const row = el('div', `message-row ${role}`);
+  if (role === 'assistant') {
+    const avatar = el('div', 'assistant-avatar');
+    avatar.append(icon('i-gem', 'icon'));
+    row.append(avatar);
+  }
+  const content = el('div', 'message-content');
+  if (role === 'user') content.append(el('div', 'user-bubble', text));
+  else content.append(el('div', 'assistant-name', 'Tara AI'));
+  row.append(content);
+  messagesEl.append(row);
+  return { row, content };
+}
+
+function buildThinking() {
+  const node = el('div', 'thinking');
+  const dots = el('span', 'thinking-dots');
+  dots.append(el('i'), el('i'), el('i'));
+  node.append(dots, el('span', '', 'Looking through the collection…'));
+  return node;
+}
+
+const REFINEMENTS = [
+  ['More affordable', 'Make it more affordable.'],
+  ['More understated', 'Make it more understated.'],
+  ['A bolder statement', 'Make it a bolder statement piece.'],
+];
+
+function withSentenceEnd(text) { return /[.!?]$/.test(text) ? text : `${text}.`; }
+
+function addFollowups(reply) {
+  document.querySelectorAll('.followups').forEach(n => n.remove());
+  const base = withSentenceEnd(currentBase);
+  const wrap = el('div', 'followups');
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-label', 'Adjust these results');
+  wrap.append(el('span', 'followups-label', 'Adjust'));
+  REFINEMENTS.forEach(([label, phrase]) => {
+    const chip = el('button', 'chip chip-sm', label);
+    chip.type = 'button';
+    chip.addEventListener('click', () => {
+      const next = `${base} ${phrase}`;
+      sendMessage(next, { display: label, base: next, interrupt: true });
+    });
+    wrap.append(chip);
+  });
+  reply.content.append(wrap);
+  scrollToBottom();
+}
+
+function showError(reply, userRow, query, error) {
+  const note = el('div', 'error-note');
+  note.setAttribute('role', 'alert');
+  const text = el('div', 'error-text');
+  text.append(el('strong', '', 'The concierge didn’t reply.'), el('span', '', error.message || 'Check your connection and try again.'));
+  const retry = el('button', 'retry-btn');
+  retry.type = 'button';
+  retry.append(icon('i-retry'), document.createTextNode('Try again'));
+  retry.addEventListener('click', () => { userRow.row.remove(); reply.row.remove(); sendMessage(query, { interrupt: true }); });
+  note.append(text, retry);
+  reply.content.append(note);
+}
+
+function setBusy(state) {
+  busy = state;
+  messagesEl.setAttribute('aria-busy', String(state));
+  sendButton.dataset.mode = state ? 'stop' : 'send';
+  sendButton.setAttribute('aria-label', state ? 'Stop reply' : 'Send message');
+  sendButton.replaceChildren(icon(state ? 'i-stop' : 'i-arrow-up'));
+  updateSend();
+}
+
+function updateSend() { sendButton.disabled = !busy && !input.value.trim(); }
+
+function parseEvent(chunk) {
+  const data = chunk.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trimStart()).join('\n');
+  if (!data || data === '[DONE]') return null;
+  try { return JSON.parse(data); } catch { return null; }
+}
+
+async function sendMessage(value, opts = {}) {
+  const query = value.trim();
+  if (!query) return;
+  if (busy) {
+    if (!opts.interrupt) return;
+    controller?.abort();
+  }
+
+  const id = ++requestId;
+  controller = new AbortController();
+  currentBase = opts.base || query;
+  document.querySelectorAll('.followups').forEach(n => n.remove());
+  document.body.classList.add('has-chat');
+  welcome.hidden = true;
+
+  const userRow = addMessage('user', opts.display || query);
+  const reply = addMessage('assistant');
+  const thinking = buildThinking();
+  const copy = el('div', 'assistant-copy');
+  reply.content.append(thinking, copy);
+
+  setBusy(true);
+  pinned = true;
+  scrollToBottom({ force: true, smooth: true });
+
+  let text = '';
+  let shown = 0;
+  let received = false;
+
+  const handle = event => {
+    if (!event) return;
+    if (event.type === 'recommendations') {
+      thinking.remove(); received = true;
+      shown += showProducts(reply, event.products || [], event.filters || {});
+    } else if (event.type === 'token') {
+      thinking.remove(); received = true;
+      text += event.content ?? '';
+      renderRich(copy, text);
+      scrollToBottom();
+    } else if (event.type === 'error') {
+      throw new Error(event.message || 'Chat processing failed.');
+    }
+  };
+
+  try {
+    const response = await fetch(`${API_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify({ message: query }),
+      signal: controller.signal,
+    });
+    if (!response.ok || !response.body) throw new Error(`Chat could not connect (${response.status}). Check that the Tara API is running.`);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { value: bytes, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(bytes, { stream: true }).replace(/\r\n/g, '\n');
+      const chunks = buffer.split('\n\n');
+      buffer = chunks.pop() || '';
+      chunks.forEach(chunk => handle(parseEvent(chunk)));
+    }
+    if (buffer.trim()) handle(parseEvent(buffer));
+
+    if (id !== requestId) return;
+    if (!text && !shown) {
+      copy.textContent = 'I couldn’t find a match for that. Try naming a gemstone, a metal or a budget.';
+    } else if (shown) {
+      addFollowups(reply);
+    }
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      if (id === requestId && !received) { copy.textContent = 'Stopped before a reply arrived.'; copy.classList.add('muted'); }
+      return;
+    }
+    if (id !== requestId) return;
+    showError(reply, userRow, query, error);
+  } finally {
+    thinking.remove();
+    if (id === requestId) { controller = null; setBusy(false); }
+  }
+}
+
+function resetChat() {
+  requestId += 1;
+  controller?.abort();
+  controller = null;
+  setBusy(false);
+  messagesEl.replaceChildren();
+  welcome.hidden = false;
+  document.body.classList.remove('has-chat');
+  input.value = '';
+  autosize();
+  updateSend();
+  stage.scrollTo({ top: 0 });
+  input.focus();
+}
+
+/* ---------- Composer ---------- */
+
+function autosize() {
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 148)}px`;
+}
+
+input.addEventListener('input', () => { autosize(); updateSend(); });
+input.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!busy) form.requestSubmit();
+  }
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (busy) { controller?.abort(); return; }
+  const query = input.value;
+  if (!query.trim()) return;
+  input.value = '';
+  autosize();
+  updateSend();
+  sendMessage(query);
+});
+
+document.addEventListener('click', event => {
+  const chip = event.target.closest('[data-prompt]');
+  if (chip) sendMessage(chip.dataset.prompt, { interrupt: true });
+});
+
+$('#new-chat').addEventListener('click', resetChat);
+
+const contact = $('#contact');
+if (window.TARA_CONTACT_URL) { contact.href = window.TARA_CONTACT_URL; contact.hidden = false; }
+
+/* ---------- Start ---------- */
+
+setBusy(false);
+syncSaved();
+autosize();

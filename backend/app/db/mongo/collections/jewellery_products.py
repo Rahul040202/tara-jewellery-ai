@@ -98,7 +98,9 @@ class JewelleryProductsCollection(MongoCollectionBase):
         target_gender: str | None = None,
         gemstone: str | None = None,
         style: str | None = None,
-        occasion: str | None = None,
+        gemstones: list[str] | None = None,
+        styles: list[str] | None = None,
+        occasion: str | list[str] | None = None,
         min_price: float | None = None,
         max_price: float | None = None,
         sort_by: str = "name",
@@ -151,8 +153,15 @@ class JewelleryProductsCollection(MongoCollectionBase):
             query["gemstones"] = gemstone
         if style is not None:
             query["styles"] = style
-        if occasion is not None:
-            query["occasion"] = occasion
+        for field, values in (
+            ("gemstones", gemstones),
+            ("styles", styles),
+            ("occasion", occasion),
+        ):
+            if isinstance(values, str):
+                query[field] = values
+            elif values:
+                query[field] = {"$all": values}
 
         price_filter: dict[str, float] = {}
         if min_price is not None:
@@ -165,7 +174,7 @@ class JewelleryProductsCollection(MongoCollectionBase):
         cursor = (
             self.database[COLLECTION_NAME]
             .find(query)
-            .sort(sort_by, sort_order)
+            .sort([(sort_by, sort_order), ("product_id", 1)])
             .skip(skip)
             .limit(limit)
         )

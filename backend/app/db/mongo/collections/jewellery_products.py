@@ -2,16 +2,28 @@
 """MongoDB operations for jewellery products."""
 
 import json
+import logging
+import re
 from pathlib import Path
 from typing import Any
 
 from pymongo import UpdateOne
+from pymongo.errors import OperationFailure
 
 from app.db.mongo.base import MongoCollectionBase
 from app.models.product import Product
 
 
 COLLECTION_NAME = "jewellery_products"
+logger = logging.getLogger(__name__)
+
+
+def _name_tokens(text: str) -> list[str]:
+    """Lowercase word tokens with a light plural fold ("charms" -> "charm")."""
+    return [
+        token[:-1] if len(token) > 3 and token.endswith("s") and not token.endswith("ss") else token
+        for token in re.findall(r"[a-z0-9]+", text.casefold())
+    ]
 
 
 class JewelleryProductsCollection(MongoCollectionBase):
@@ -25,6 +37,7 @@ class JewelleryProductsCollection(MongoCollectionBase):
         await collection.create_index([("category", 1), ("price", 1)])
         await collection.create_index("metal")
         await collection.create_index("gemstones")
+        await collection.create_index([("name", "text")], name="name_text")
 
     async def insert_product(self, product: Product) -> str:
         """Insert a new product; raise DuplicateKeyError if its ID exists."""
@@ -205,6 +218,90 @@ class JewelleryProductsCollection(MongoCollectionBase):
             for product_id in product_ids
             if product_id in by_id
         ]
+
+    async def find_products_named_in(
+        self,
+        text: str,
+        *,
+        limit: int = 3,
+    ) -> list[Product]:
+        """Products whose full name appears in ``text`` (every name word must match)."""
+        message_tokens = set(_name_tokens(text))
+        if len(message_tokens) < 2:
+            return []
+        try:
+            cursor = (
+                self.database[COLLECTION_NAME]
+                .find(
+                    {"$text": {"$search": text}},
+                    {"score": {"$meta": "textScore"}},
+                )
+                .sort([("score", {"$meta": "textScore"})])
+                .limit(25)
+            )
+            documents = [document async for document in cursor]
+        except OperationFailure:
+            logger.warning("Product name text index unavailable; skipping name lookup")
+            return []
+
+        matches: list[tuple[int, Product]] = []
+        for document in documents:
+            name_tokens = set(_name_tokens(document.get("name") or ""))
+            if len(name_tokens) >= 2 and name_tokens <= message_tokens:
+                document.pop("score", None)
+                matches.append((len(name_tokens), Product.from_document(document)))
+        # Longest name wins.
+        matches.sort(key=lambda match: match[0], reverse=True)
+        return [product for _, product in matches[:limit]]
+
+    async def catalog_overview(
+        self,
+        *,
+        samples_per_category: int = 2,
+    ) -> list[dict[str, Any]]:
+        """Per-category count, min/max price and sample products (bestsellers first)."""
+        pipeline = [
+            {"$match": {"category": {"$nin": [None, ""]}}},
+            {
+                "$addFields": {
+                    "_bestseller": {
+                        "$in": ["Bestsellers", {"$ifNull": ["$styles", []]}]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": "$category",
+                    "count": {"$sum": 1},
+                    "min_price": {"$min": "$price"},
+                    "max_price": {"$max": "$price"},
+                    "samples": {
+                        "$topN": {
+                            "n": samples_per_category,
+                            "sortBy": {"_bestseller": -1, "product_id": 1},
+                            "output": "$$ROOT",
+                        }
+                    },
+                }
+            },
+            {"$sort": {"count": -1, "_id": 1}},
+        ]
+        overview = []
+        async for group in self.database[COLLECTION_NAME].aggregate(pipeline):
+            samples = []
+            for document in group["samples"]:
+                document.pop("_bestseller", None)
+                samples.append(Product.from_document(document))
+            overview.append(
+                {
+                    "category": group["_id"],
+                    "count": group["count"],
+                    "min_price": group["min_price"],
+                    "max_price": group["max_price"],
+                    "samples": samples,
+                }
+            )
+        return overview
 
     async def update_product(
         self,

@@ -12,67 +12,47 @@ from pydantic import (
     model_validator,
 )
 
-ProductCategory = Literal[
-    "Bangles",
-    "Bracelets",
-    "Earrings",
-    "Necklaces",
-    "Pendants",
-    "Rings",
-]
-TargetGender = Literal["Kids", "Men", "Unisex", "Women"]
-Metal = Literal["Gold"]
-MetalPurity = Literal["9K", "14K", "18K", "22K"]
-Gemstone = Literal["Diamond", "Stone"]
-
-# Words that justify each value; used to drop values the LLM made up.
-_EVIDENCE: dict[str, dict[str, str]] = {
-    "category": {
-        "Bangles": r"bangles?|kadas?",
-        "Bracelets": r"bracelets?",
-        "Earrings": r"ear\s?rings?|studs?|jhumk(?:a|as|i|is)|hoops?|balis?",
-        "Necklaces": r"necklaces?|chokers?|chains?|mangalsutras?",
-        "Pendants": r"pendants?|lockets?",
-        "Rings": r"rings?",
-    },
-    "target_gender": {
-        "Women": r"women|woman|womens|ladies|lady|female|feminine|her|she|wife|"
-        r"girlfriend|mother|mom|mum|sister|daughter|bride|fiancee",
-        "Men": r"men|man|mens|gents|gentlemen|gentleman|male|masculine|him|he|"
-        r"his|husband|boyfriend|father|dad|brother|son|groom|fiance",
-        "Kids": r"kids?|child|children|baby|babies|toddlers?|boys?|girls?|"
-        r"son|daughter",
-        "Unisex": r"unisex|anyone|everyone|couples?",
-    },
-    "metal": {"Gold": r"gold|golden"},
-    "metal_purity": {
-        purity: rf"{purity[:-1]}\s*(?:k|kt|karats?|carats?|ct)"
-        for purity in ("9K", "14K", "18K", "22K")
-    },
-    "gemstones": {
-        "Diamond": r"diamonds?|solitaires?",
-        "Stone": r"stones?|gems?|gemstones?|rub(?:y|ies)|emeralds?|sapphires?|"
-        r"pearls?|polki|kundan|navratna",
-    },
-}
-_PRICE_EVIDENCE = re.compile(
-    r"\d|\b(?:lakhs?|lacs?|crores?|thousands?|hundreds?|budget|price|cost|cheap|"
-    r"affordable|expensive|rupees?|rs|inr)\b|₹"
+from app.constants.catalog import (
+    CATEGORIES,
+    GEMSTONES,
+    METAL_PURITIES,
+    METALS,
+    TARGET_GENDERS,
 )
-_SOFT_STOPWORDS = {"wear", "wears", "style", "styles", "occasion", "occasions", "look"}
+from app.constants.intent_patterns import (
+    EVIDENCE_PATTERNS,
+    MIN_SOFT_TOKEN_LENGTH,
+    PRICE_EVIDENCE,
+    SOFT_STEM_LENGTH,
+    SOFT_STOPWORDS,
+)
+
+ProductCategory = Literal[*CATEGORIES]
+TargetGender = Literal[*TARGET_GENDERS]
+Metal = Literal[*METALS]
+MetalPurity = Literal[*METAL_PURITIES]
+Gemstone = Literal[*GEMSTONES]
+
+_CHOICES = {
+    "category": CATEGORIES,
+    "target_gender": TARGET_GENDERS,
+    "metal": METALS,
+    "metal_purity": METAL_PURITIES,
+}
+_PRICE_EVIDENCE = re.compile(PRICE_EVIDENCE)
 
 
 def _has_evidence(field: str, value: str, text: str) -> bool:
-    pattern = _EVIDENCE[field].get(value)
+    pattern = EVIDENCE_PATTERNS[field].get(value)
     return bool(pattern and re.search(rf"\b(?:{pattern})\b", text))
 
 
 def _has_soft_evidence(value: str, words: set[str]) -> bool:
     """Accept a style/occasion when one of its words (or stem) was used."""
     for token in re.findall(r"[a-z0-9]+", value.casefold()):
-        if len(token) < 4 or token in _SOFT_STOPWORDS:
+        if len(token) < MIN_SOFT_TOKEN_LENGTH or token in SOFT_STOPWORDS:
             continue
-        stem = token[:5]
+        stem = token[:SOFT_STEM_LENGTH]
         if any(word.startswith(stem) for word in words):
             return True
     return False
@@ -104,23 +84,10 @@ class QueryIntent(BaseModel):
     def normalize_literal_case(cls, value: object, info: ValidationInfo) -> object:
         if not isinstance(value, str):
             return value
-        choices = {
-            "category": (
-                "Bangles",
-                "Bracelets",
-                "Earrings",
-                "Necklaces",
-                "Pendants",
-                "Rings",
-            ),
-            "target_gender": ("Kids", "Men", "Unisex", "Women"),
-            "metal": ("Gold",),
-            "metal_purity": ("9K", "14K", "18K", "22K"),
-        }
         return next(
             (
                 choice
-                for choice in choices[info.field_name]
+                for choice in _CHOICES[info.field_name]
                 if choice.casefold() == value.casefold()
             ),
             value,
@@ -131,10 +98,9 @@ class QueryIntent(BaseModel):
     def normalize_gemstone_case(cls, values: object) -> object:
         if not isinstance(values, list):
             return values
-        choices = ("Diamond", "Stone")
         return [
             next(
-                (choice for choice in choices if (
+                (choice for choice in GEMSTONES if (
                     isinstance(value, str) and choice.casefold() == value.casefold()
                 )),
                 value,

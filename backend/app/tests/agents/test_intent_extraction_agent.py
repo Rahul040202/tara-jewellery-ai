@@ -39,7 +39,7 @@ async def test_extract_query_intent_cases(query, response, expected, monkeypatch
     mock_chat = AsyncMock(return_value=response)
     monkeypatch.setattr(intent_extraction_agent, "chat", mock_chat)
 
-    result = await intent_extraction_agent.extract_query_intent(query)
+    result = await intent_extraction_agent.extract_query_intent(query, use_llm=True)
 
     assert result == QueryIntent(**expected)
     mock_chat.assert_awaited_once()
@@ -50,8 +50,9 @@ async def test_extract_query_intent_cases(query, response, expected, monkeypatch
         "role": "user",
         "content": f"Customer query:\n{query}",
     }
-    assert mock_chat.await_args.kwargs["format"] == QueryIntent.model_json_schema()
-    assert mock_chat.await_args.kwargs["options"] == {"temperature": 0}
+    assert mock_chat.await_args.kwargs["format"] == intent_extraction_agent._INTENT_SCHEMA
+    assert set(intent_extraction_agent._INTENT_SCHEMA["required"]) == set(QueryIntent.model_fields)
+    assert mock_chat.await_args.kwargs["options"] == {"temperature": 0, "num_predict": 256}
 
 
 @pytest.mark.asyncio
@@ -60,4 +61,53 @@ async def test_extract_query_intent_rejects_invalid_model_response(monkeypatch):
     monkeypatch.setattr(intent_extraction_agent, "chat", mock_chat)
 
     with pytest.raises(ValidationError):
-        await intent_extraction_agent.extract_query_intent("Find a tiara")
+        await intent_extraction_agent.extract_query_intent("Find a tiara", use_llm=True)
+
+
+@pytest.mark.asyncio
+async def test_llm_is_not_called_by_default(monkeypatch):
+    mock_chat = AsyncMock()
+    monkeypatch.setattr(intent_extraction_agent, "chat", mock_chat)
+    monkeypatch.setattr(intent_extraction_agent.settings, "llm_intent_extraction", False)
+
+    result = await intent_extraction_agent.extract_query_intent("22k gold bangles")
+
+    assert result == QueryIntent(category="Bangles", metal="Gold", metal_purity="22K")
+    mock_chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_llm_values_never_override_rules_and_are_grounded(monkeypatch):
+    # The LLM contradicts the rules (Rings) and invents a price and gender.
+    response = '{"category":"Rings","target_gender":"Men","max_price":999,"occasion":["Bridal Wear"]}'
+    monkeypatch.setattr(intent_extraction_agent, "chat", AsyncMock(return_value=response))
+
+    result = await intent_extraction_agent.extract_query_intent(
+        "bridal earrings", use_llm=True
+    )
+
+    assert result == QueryIntent(category="Earrings", occasion=["Bridal Wear"])
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("Tell me more about the Delicate Charms Bracelet .", {"category": "Bracelets"}),
+        ("gold rings for women under 50000", {"category": "Rings", "target_gender": "Women", "metal": "Gold", "max_price": 50000}),
+        ("something for my wife's anniversary under 2 lakh", {"target_gender": "Women", "max_price": 200000}),
+        ("9k gold bracelet below 25K", {"category": "Bracelets", "metal": "Gold", "metal_purity": "9K", "max_price": 25000}),
+        ("gold ring under 22k", {"category": "Rings", "metal": "Gold", "max_price": 22000}),
+        ("bracelets between 5k and 20k", {"category": "Bracelets", "min_price": 5000, "max_price": 20000}),
+        ("rings from 10000 upwards", {"category": "Rings", "min_price": 10000}),
+        ("earrings 20,000 - 40,000", {"category": "Earrings", "min_price": 20000, "max_price": 40000}),
+        ("diamond earrings around 1L", {"category": "Earrings", "gemstones": ["Diamond"], "min_price": 80000, "max_price": 120000}),
+        ("18 karat diamond pendant above 1 lakh", {"category": "Pendants", "metal_purity": "18K", "gemstones": ["Diamond"], "min_price": 100000}),
+        ("necklace without diamonds", {"category": "Necklaces"}),
+        ("couple rings for him and her", {"category": "Rings"}),
+        ("earrings and necklace set", {}),
+        ("rings for 2 and 3 year olds", {"category": "Rings"}),
+        ("show me jewelry", {}),
+    ],
+)
+def test_rule_intent_extraction(query, expected):
+    assert intent_extraction_agent.extract_rule_intent(query) == QueryIntent(**expected)

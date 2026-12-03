@@ -3,10 +3,13 @@
 
 import argparse
 import asyncio
+import json
 from pathlib import Path
 
-from app.db.chroma.collections import ProductTextsCollection
+from app.core.config import settings
+from app.db.chroma.collections import ProductImagesCollection, ProductTextsCollection
 from app.db.mongo.collections import JewelleryProductsCollection
+from app.models.product import Product
 
 
 async def import_to_mongo(json_path: Path) -> None:
@@ -41,6 +44,31 @@ async def import_to_chroma(json_path: Path) -> None:
         await products_collection.close()
 
 
+async def import_to_chroma_images(json_path: Path, image_root: Path, reset: bool = False, batch_size: int = 64) -> None:
+    with json_path.open("r", encoding="utf-8") as file:
+        payload = json.load(file)
+    if isinstance(payload, dict):
+        payload = payload.get("products") or []
+    products = [Product.model_validate(item) for item in payload]
+
+    images_collection = ProductImagesCollection(image_root=image_root)
+    try:
+        await images_collection.ping()
+        if reset:
+            await images_collection.reset()
+            print("Cleared the product image collection")
+        indexed = 0
+        for start in range(0, len(products), batch_size):
+            indexed += await images_collection.upsert_products(products[start : start + batch_size])
+            print(f"Indexed {indexed}/{min(start + batch_size, len(products))} product images")
+
+        total_count = await images_collection.count_products()
+        print(f"Indexed {indexed} of {len(products)} products from {json_path}")
+        print(f"Total product images currently in ChromaDB: {total_count}")
+    finally:
+        await images_collection.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Idempotently import jewellery products into MongoDB or ChromaDB."
@@ -52,11 +80,25 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--db",
-        choices=("mongo", "chroma"),
+        choices=("mongo", "chroma", "images"),
         default="mongo",
-        help="Database to import into (default: mongo)",
+        help="Database to import into: mongo, chroma (text) or images (default: mongo)",
+    )
+    parser.add_argument(
+        "--image-root",
+        type=Path,
+        default=Path(settings.image_root),
+        help="Root folder holding {category}/{product_id}.jpg images (used with --db images)",
+    )
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Drop the image collection first (needed after changing the image model)",
     )
     args = parser.parse_args()
 
-    importer = import_to_chroma if args.db == "chroma" else import_to_mongo
-    asyncio.run(importer(args.json_path))
+    if args.db == "images":
+        asyncio.run(import_to_chroma_images(args.json_path, args.image_root, args.reset))
+    else:
+        importer = import_to_chroma if args.db == "chroma" else import_to_mongo
+        asyncio.run(importer(args.json_path))

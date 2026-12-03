@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     chat_reply_max_tokens: int = 320
     # Adds an LLM pass for styles/occasions (one extra model call per message).
     llm_intent_extraction: bool = False
+    image_root: str = "/app/data/images"
+    # Chosen in evaluations/image-embedding-model; changing it needs a re-index (--db images --reset)
+    image_embedding_model: str = "hf-hub:Marqo/marqo-fashionSigLIP"
+    image_min_similarity: float = 0.65
+    image_jewellery_threshold: float = 0.5
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

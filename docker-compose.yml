@@ -33,6 +33,8 @@ services:
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
       - ./Data/dataset/images:/app/data/images:rw
+        # keep downloaded embedding models between container rebuilds
+      - hf_cache:/root/.cache/huggingface
 
   ollama:
     image: ollama/ollama:latest
@@ -85,3 +87,4 @@ volumes:
   mongo_data:
   chroma_data:
   ollama_data:
+  hf_cache:

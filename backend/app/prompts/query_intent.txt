@@ -3,3 +3,5 @@ Use the catalog product fields: category, target_gender, metal, metal_purity,
 gemstones, styles, occasion, and price. Preserve catalog terms where possible.
 Treat budget ceilings as max_price and minimum budgets as min_price. Use null for
 unspecified scalar values and empty arrays for unspecified list values. Never guess.
+Most fields are usually unspecified: a greeting or general question has no filters,
+and words from a product's name (e.g. "Delicate Charms Bracelet") are not styles.

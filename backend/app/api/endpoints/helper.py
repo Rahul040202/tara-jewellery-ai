@@ -8,12 +8,13 @@ from zipfile import BadZipFile, ZipFile
 from fastapi import HTTPException, UploadFile
 from openpyxl import load_workbook
 
+from app.constants.catalog import CATEGORIES
 from app.models.product import Product
 from app.schemas.product import ProductCreateRequest
 
 IMAGE_ROOT = Path("/app/data/images")
 IMAGE_EXTENSIONS = {".jpg"}
-PRODUCT_CATEGORIES = {"bangles", "bracelets", "earrings", "necklaces", "pendants", "rings"}
+PRODUCT_CATEGORIES = {category.casefold() for category in CATEGORIES}
 
 
 def prepare_product(product: ProductCreateRequest) -> ProductCreateRequest:

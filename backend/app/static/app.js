@@ -1,6 +1,7 @@
 /* Tara: fine jewellery concierge (front end)
-   Backend contract is unchanged: POST {API_URL}/api/chat with { message }, streamed back as
-   server-sent events of type "recommendations", "token" or "error". */
+   Backend contract: POST {API_URL}/api/chat with { message, history }, where history holds
+   the earlier customer messages of this chat; streamed back as server-sent events of type
+   "recommendations", "token" or "error". */
 
 const API_URL = window.TARA_API_URL || window.location.origin;
 const STORE_KEY = 'tara.saved.v1';
@@ -25,6 +26,8 @@ let controller = null;
 let requestId = 0;
 let pinned = true;          // is the reader at the bottom of the conversation?
 let currentBase = '';       // the query that follow-up chips build on
+let conversation = [];      // customer messages sent in this chat, oldest first
+const HISTORY_LIMIT = 6;
 let sheetState = null;      // { type: 'saved' } | { type: 'detail', product, back }
 
 const saved = loadSaved();
@@ -247,7 +250,7 @@ function renderProduct(product, { featured = false, badge = false, index = 0 } =
   return card;
 }
 
-function showProducts(reply, products, filters = {}) {
+function showProducts(reply, products, filters = {}, before = null) {
   if (!products.length) return 0;
   const block = el('section', 'recommendation-block');
   block.setAttribute('aria-label', 'Recommended pieces');
@@ -272,7 +275,9 @@ function showProducts(reply, products, filters = {}) {
     moreWrap.append(more);
     block.append(moreWrap);
   }
-  reply.content.append(block);
+  // Photos first: the cards sit above the reply text that streams in below them.
+  if (before) reply.content.insertBefore(block, before);
+  else reply.content.append(block);
   scrollToBottom();
   return products.length;
 }
@@ -520,7 +525,12 @@ function showError(reply, userRow, query, error) {
   const retry = el('button', 'retry-btn');
   retry.type = 'button';
   retry.append(icon('i-retry'), document.createTextNode('Try again'));
-  retry.addEventListener('click', () => { userRow.row.remove(); reply.row.remove(); sendMessage(query, { interrupt: true }); });
+  retry.addEventListener('click', () => {
+    userRow.row.remove(); reply.row.remove();
+    const sent = conversation.lastIndexOf(query);
+    if (sent >= 0) conversation.splice(sent, 1);
+    sendMessage(query, { interrupt: true });
+  });
   note.append(text, retry);
   reply.content.append(note);
 }
@@ -553,6 +563,8 @@ async function sendMessage(value, opts = {}) {
   const id = ++requestId;
   controller = new AbortController();
   currentBase = opts.base || query;
+  const history = conversation.slice(-HISTORY_LIMIT);
+  conversation.push(query);
   document.querySelectorAll('.followups').forEach(n => n.remove());
   document.body.classList.add('has-chat');
   welcome.hidden = true;
@@ -574,8 +586,14 @@ async function sendMessage(value, opts = {}) {
   const handle = event => {
     if (!event) return;
     if (event.type === 'recommendations') {
-      thinking.remove(); received = true;
-      shown += showProducts(reply, event.products || [], event.filters || {});
+      received = true;
+      shown += showProducts(reply, event.products || [], event.filters || {}, copy);
+      if (text) thinking.remove();
+      else {
+        // Keep an indicator under the cards until the reply's first words arrive.
+        thinking.lastChild.textContent = 'Writing a reply…';
+        reply.content.insertBefore(thinking, copy);
+      }
     } else if (event.type === 'token') {
       thinking.remove(); received = true;
       text += event.content ?? '';
@@ -590,7 +608,7 @@ async function sendMessage(value, opts = {}) {
     const response = await fetch(`${API_URL}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify({ message: query }),
+      body: JSON.stringify({ message: query, history }),
       signal: controller.signal,
     });
     if (!response.ok || !response.body) throw new Error(`Chat could not connect (${response.status}). Check that the Tara API is running.`);
@@ -633,6 +651,7 @@ function resetChat() {
   controller = null;
   setBusy(false);
   messagesEl.replaceChildren();
+  conversation = [];
   welcome.hidden = false;
   document.body.classList.remove('has-chat');
   input.value = '';

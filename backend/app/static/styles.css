@@ -341,7 +341,7 @@ h1, h2, h3, p { margin: 0; }
 .composer {
   width: 100%; max-width: 820px; margin: 0 auto;
   display: flex; align-items: flex-end; gap: 8px;
-  padding: 8px 8px 8px 20px;
+  padding: 8px;
   border: 1px solid var(--line); border-radius: 24px; background: var(--surface);
   box-shadow: 0 14px 34px -18px rgba(23, 27, 46, .35);
   transition: border-color .15s, box-shadow .15s;
@@ -351,7 +351,7 @@ h1, h2, h3, p { margin: 0; }
   box-shadow: 0 0 0 3px rgba(18, 40, 107, .14), 0 14px 34px -18px rgba(23, 27, 46, .35);
 }
 .composer textarea {
-  flex: 1; min-width: 0; max-height: 148px; padding: 10px 0;
+  flex: 1; min-width: 0; max-height: 148px; padding: 10px 4px;
   border: 0; outline: 0; resize: none; background: transparent;
   font-size: 16px; line-height: 1.5;
 }
@@ -366,6 +366,33 @@ h1, h2, h3, p { margin: 0; }
 #send:active:not(:disabled) { transform: scale(.96); }
 #send:disabled { background: #d4d7e2; cursor: not-allowed; }
 #send[data-mode="stop"] { background: var(--ink); }
+
+/* Photo search: a label for the hidden file input, sized like Send */
+.photo-btn {
+  width: 44px; height: 44px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 16px; background: #eef1fa; color: var(--indigo);
+  cursor: pointer; transition: background .15s, transform .15s;
+}
+.photo-btn:hover { background: #e2e7f6; }
+.photo-btn:active { transform: scale(.96); }
+.photo-btn .icon { width: 21px; height: 21px; }
+#image-input:focus-visible + .photo-btn { outline: 2px solid var(--indigo); outline-offset: 2px; }
+
+.user-bubble.image-bubble { padding: 6px 6px 10px; display: flex; flex-direction: column; gap: 8px; }
+.user-bubble.image-bubble img, .image-placeholder {
+  display: block; width: 200px; max-width: 100%; aspect-ratio: 1; object-fit: cover;
+  border-radius: 14px 14px 4px 14px; background: #fff;
+}
+.image-placeholder { display: grid; place-items: center; color: var(--indigo); }
+.image-placeholder .icon { width: 36px; height: 36px; }
+.image-caption { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 14.5px; }
+.image-caption .icon { width: 16px; height: 16px; }
+.image-summary { margin-bottom: 12px; }
+.image-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 16px; }
+.chip.active { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.chip.suggested { border-color: #dcc78b; }
+.chip.suggested .dot { width: 8px; height: 8px; }
 
 .note { max-width: 820px; margin: 8px auto 0; text-align: center; font-size: 13px; color: var(--muted); }
 

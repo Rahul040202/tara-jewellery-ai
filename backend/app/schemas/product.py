@@ -103,3 +103,13 @@ class ProductDeleteResponse(BaseModel):
 class ProductImportResponse(BaseModel):
     imported: bool
     products: list[Product] | None = None
+
+
+class ImageMatch(Product):
+    similarity: float = Field(description="Cosine similarity to the uploaded image (0 to 1)")
+
+
+class ImageSearchResponse(BaseModel):
+    is_jewellery: bool = Field(description="False when the upload does not look like jewellery")
+    detected_category: str | None = Field(default=None, description="Likeliest category of the uploaded piece")
+    products: list[ImageMatch]

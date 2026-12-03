@@ -9,10 +9,11 @@ from fastapi import HTTPException, UploadFile
 from openpyxl import load_workbook
 
 from app.constants.catalog import CATEGORIES
+from app.core.config import settings
 from app.models.product import Product
 from app.schemas.product import ProductCreateRequest
 
-IMAGE_ROOT = Path("/app/data/images")
+IMAGE_ROOT = Path(settings.image_root)
 IMAGE_EXTENSIONS = {".jpg"}
 PRODUCT_CATEGORIES = {category.casefold() for category in CATEGORIES}
 

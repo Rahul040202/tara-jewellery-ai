@@ -1,16 +1,37 @@
 """Product catalog orchestration using the database integration classes."""
 
+import logging
 from pathlib import Path
 from typing import Any
 
+from app.core.config import settings
 from app.db import ChromaDB, MongoDB
+from app.db.chroma.collections import ProductImagesCollection
 from app.models.product import Product
 
+logger = logging.getLogger(__name__)
+
+
 class ProductService:
-    def __init__(self, mongo: MongoDB | None = None, chroma: ChromaDB | None = None):
+    def __init__(
+        self,
+        mongo: MongoDB | None = None,
+        chroma: ChromaDB | None = None,
+        images: ProductImagesCollection | None = None,
+    ):
         self.mongo = mongo
         self.chroma = chroma
-        self.IMAGE_ROOT = Path("/app/data/images")
+        # Only set at app startup so the CLIP model is loaded once
+        self.images = images
+        self.IMAGE_ROOT = Path(settings.image_root)
+
+    async def _index_images(self, products: list[Product]) -> None:
+        if self.images is None:
+            return
+        try:
+            await self.images.upsert_products(products)
+        except Exception:
+            logger.exception("Image indexing failed for %d product(s)", len(products))
 
     @staticmethod
     def _build_product_img_url(product: Product) -> str | None:
@@ -48,6 +69,7 @@ class ProductService:
 
             await mongo.insert_product(domain_product)
             await chroma.upsert_product(domain_product)
+            await self._index_images([domain_product])
             return domain_product
         finally:
             if self.mongo is None:
@@ -91,6 +113,8 @@ class ProductService:
                         image_path = self.IMAGE_ROOT / category / f"{product_id}.jpg"
                         image_path.unlink(missing_ok=True)
                 await chroma.delete_products(product_ids)
+                if self.images is not None:
+                    await self.images.delete_products(product_ids)
             return deleted, existing_ids[:deleted]
         finally:
             if self.mongo is None:
@@ -104,6 +128,7 @@ class ProductService:
             domain_products = [self._with_product_img_url(product) for product in products]
             await mongo.upsert_products(domain_products)
             await chroma.upsert_products(domain_products)
+            await self._index_images(domain_products)
             return domain_products
         finally:
             if self.mongo is None:

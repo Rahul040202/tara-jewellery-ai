@@ -22,6 +22,22 @@ class Settings(BaseSettings):
     image_embedding_model: str = "hf-hub:Marqo/marqo-fashionSigLIP"
     image_min_similarity: float = 0.65
     image_jewellery_threshold: float = 0.5
+    # Background removal for photos that are not studio shots; None turns it off
+    image_cutout_model: str | None = "isnet-general-use"
+    image_cutout_cache: str | None = "/app/data/cutouts"
+    # Search only the detected category when the classifier is this sure
+    image_category_confidence: float = 0.6
+    # A second piece in the photo (e.g. earrings with a necklace) gets its own group
+    image_piece_confidence: float = 0.7
+    image_rerank_candidates: int = 60
+    # Bonus (or penalty) per matching (or clashing) attribute, see evaluations/visual-similarity
+    image_rerank_metal: float = 0.04
+    image_rerank_stone: float = 0.03
+    image_rerank_look: float = 0.03
+    # Chat: how the store team can be reached, quoted when deferring policy questions
+    store_contact: str = ""
+    # Text search distance above which an unfiltered query is treated as off-catalog
+    chat_relevance_max_distance: float = 0.85
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

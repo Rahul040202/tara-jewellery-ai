@@ -121,6 +121,11 @@ class ImageEmbeddingAgent:
         probabilities = np.exp(logits - logits.max(axis=1, keepdims=True))
         return probabilities / probabilities.sum(axis=1, keepdims=True)
 
+    async def category_scores(self, embedding: list[float]) -> dict[str, float]:
+        """Probability of each category, assuming the image shows jewellery."""
+        probabilities = (await self.zero_shot(embedding, list(CATEGORY_PROMPTS.values())))[0]
+        return dict(zip(CATEGORY_PROMPTS, map(float, probabilities)))
+
     async def classify(self, embedding: list[float]) -> tuple[float, str]:
         """Zero-shot probability that an image shows jewellery, and its likeliest category."""
         probabilities = (await self.zero_shot(embedding, JEWELLERY_PROMPTS + OTHER_PROMPTS))[0]

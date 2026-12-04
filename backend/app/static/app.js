@@ -1,7 +1,8 @@
 /* Tara: fine jewellery concierge (front end)
-   Backend contract: POST {API_URL}/api/chat with { message, history }, where history holds
-   the earlier customer messages of this chat; streamed back as server-sent events of type
-   "recommendations", "token" or "error". */
+   Backend contract: POST {API_URL}/api/chat with { message, history, context }, where history
+   holds the earlier customer messages of this chat and context what the chat shows (see
+   chatContext); streamed back as server-sent events of type "recommendations", "focus",
+   "status", "token", "error" or "done". */
 
 const API_URL = window.TARA_API_URL || window.location.origin;
 const STORE_KEY = 'tara.saved.v1';
@@ -26,7 +27,8 @@ let busy = false;
 let controller = null;
 let requestId = 0;
 let pinned = true;          // is the reader at the bottom of the conversation?
-let currentBase = '';       // the query that follow-up chips build on
+// What the chat shows, sent with each message so "the second one" or "show more" make sense
+let chatContext = emptyContext();
 let conversation = [];      // customer messages sent in this chat, oldest first
 const HISTORY_LIMIT = 6;
 let sheetState = null;      // { type: 'saved' } | { type: 'detail', product, back }
@@ -34,6 +36,20 @@ let sheetState = null;      // { type: 'saved' } | { type: 'detail', product, ba
 const saved = loadSaved();
 
 /* ---------- Small helpers ---------- */
+
+function emptyContext() {
+  return { shown_ids: [], filters: {}, query: null, focus_id: null };
+}
+
+/* Remember the pieces on screen: a new result set, or more appended to the last one. */
+function remember(products, { filters = {}, query = null, append = false } = {}) {
+  const ids = products.map(product => String(product.product_id ?? '')).filter(Boolean);
+  if (append) {
+    chatContext.shown_ids = [...new Set([...chatContext.shown_ids, ...ids])];
+  } else {
+    chatContext = { ...chatContext, shown_ids: ids, filters, query };
+  }
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -56,7 +72,8 @@ function icon(name, className = 'icon') {
 const titleCase = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const productKey = p => String(p.product_id ?? p.name ?? '');
-const metalLine = p => [p.metal_purity, p.metal].filter(Boolean).join(' ') || titleCase(p.category) || 'Fine jewellery';
+const metalColours = p => (p.metal_colors || []).map(titleCase).join(' & ');
+const metalLine = p => [p.metal_purity, metalColours(p), p.metal].filter(Boolean).join(' ') || titleCase(p.category) || 'Fine jewellery';
 
 function formatPrice(price) {
   return price == null ? null : `₹${Number(price).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -92,7 +109,7 @@ function gemTag(name) {
 
 /* ---------- Saved pieces (kept in this browser) ---------- */
 
-const SNAPSHOT_FIELDS = ['product_id', 'name', 'category', 'metal', 'metal_purity', 'price', 'gemstones', 'styles', 'description', 'image_url'];
+const SNAPSHOT_FIELDS = ['product_id', 'name', 'category', 'metal', 'metal_purity', 'metal_colors', 'price', 'gemstones', 'stone_types', 'styles', 'description', 'image_url'];
 function snapshot(product) {
   const out = {};
   SNAPSHOT_FIELDS.forEach(f => { if (product[f] != null) out[f] = product[f]; });
@@ -235,7 +252,8 @@ function renderProduct(product, { featured = false, badge = false, index = 0 } =
   if (featured && product.description) info.append(el('p', 'product-description', clean(product.description)));
 
   const tags = el('div', 'tag-row');
-  (product.gemstones || []).slice(0, 2).forEach(g => tags.append(gemTag(g)));
+  const stones = product.stone_types?.length ? product.stone_types : product.gemstones || [];
+  stones.slice(0, 2).forEach(g => tags.append(gemTag(g)));
   (product.styles || []).slice(0, 1).forEach(s => tags.append(el('span', 'tag', titleCase(String(s)))));
   if (tags.children.length) info.append(tags);
 
@@ -243,7 +261,13 @@ function renderProduct(product, { featured = false, badge = false, index = 0 } =
   const details = el('button', 'details-btn', 'View more');
   details.type = 'button';
   details.setAttribute('aria-label', `View details for ${product.name || 'this piece'}`);
-  foot.append(buildPrice(product, 'product-price'), details);
+  const similar = el('button', 'similar-btn', 'Similar');
+  similar.type = 'button';
+  similar.setAttribute('aria-label', `Show pieces that look like ${product.name || 'this piece'}`);
+  similar.addEventListener('click', event => { event.stopPropagation(); showSimilar(product); });
+  const buttons = el('div', 'card-actions');
+  buttons.append(similar, details);
+  foot.append(buildPrice(product, 'product-price'), buttons);
   info.append(foot);
 
   card.append(photo, info);
@@ -251,7 +275,7 @@ function renderProduct(product, { featured = false, badge = false, index = 0 } =
   return card;
 }
 
-function showProducts(reply, products, filters = {}, before = null, { title = 'for you', allowMore = true } = {}) {
+function showProducts(reply, products, filters = {}, before = null, { title = 'for you', allowMore = true, query = null } = {}) {
   if (!products.length) return 0;
   const block = el('section', 'recommendation-block');
   block.setAttribute('aria-label', 'Recommended pieces');
@@ -267,11 +291,11 @@ function showProducts(reply, products, filters = {}, before = null, { title = 'f
   })));
 
   block.append(heading, grid);
-  if (allowMore && products.length >= 10) {
+  if (allowMore && query && products.length >= 10) {
     const moreWrap = el('div', 'load-more-wrap');
     const more = el('button', 'load-more-btn', 'Load more pieces');
     more.type = 'button';
-    const page = { skip: products.length, filters };
+    const page = { filters, query };
     more.addEventListener('click', () => loadMoreProducts(more, grid, heading, page));
     moreWrap.append(more);
     block.append(moreWrap);
@@ -286,40 +310,29 @@ function showProducts(reply, products, filters = {}, before = null, { title = 'f
 async function loadMoreProducts(button, grid, heading, page) {
   const currentCount = grid.children.length;
   const limit = 9;
-  const params = new URLSearchParams({ limit: String(limit), skip: String(page.skip) });
-  const queryNames = {
-    category: 'category', target_gender: 'target_gender', metal: 'metal',
-    metal_purity: 'purity', min_price: 'min_price', max_price: 'max_price',
-    gemstones: 'gemstones', styles: 'styles', occasion: 'occasion',
-  };
-  Object.entries(page.filters || {}).forEach(([key, value]) => {
-    const queryName = queryNames[key];
-    if (!queryName || value == null || value === '') return;
-    (Array.isArray(value) ? value : [value]).forEach(item => params.append(queryName, String(item)));
-  });
+  const onScreen = [...grid.children].map(card => card.dataset.productId).filter(Boolean);
+  // The latest results may have grown through "show more" in the chat too
+  const latest = page.query === chatContext.query;
+  const exclude = [...new Set([...onScreen, ...(latest ? chatContext.shown_ids : [])])];
   button.disabled = true;
-  button.textContent = 'Show more pieces';
+  button.textContent = 'Finding more pieces…';
   try {
-    const response = await fetch(`${API_URL}/api/products?${params.toString()}`, {
-      headers: { Accept: 'application/json' },
+    const response = await fetch(`${API_URL}/api/search/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: page.query, filters: page.filters || {}, exclude_ids: exclude, limit }),
     });
     if (!response.ok) throw new Error('Could not show more pieces. Please try again.');
     const payload = await response.json();
-    const products = payload.products || [];
-    const seen = new Set([...grid.children].map(card => card.dataset.productId));
-    const next = products.filter(product => !seen.has(String(product.product_id)));
-    next.forEach((product, index) => {
-      const card = renderProduct(product, { index: currentCount + index });
-      card.dataset.productId = product.product_id;
-      grid.append(card);
-    });
-    page.skip += products.length;
+    const next = (payload.products || []).filter(product => !exclude.includes(String(product.product_id)));
+    next.forEach((product, index) => grid.append(renderProduct(product, { index: currentCount + index })));
+    if (latest) remember(next, { append: true });
     heading.querySelector('.results-title').textContent = `${grid.children.length} ${grid.children.length === 1 ? 'piece' : 'pieces'} for you`;
-    if (products.length < limit || page.skip >= 500) {
+    if (next.length < limit || grid.children.length >= 200) {
       button.closest('.load-more-wrap').remove();
     } else {
       button.disabled = false;
-      button.textContent = 'Show more pieces';
+      button.textContent = 'Load more pieces';
     }
     scrollToBottom();
   } catch (error) {
@@ -344,6 +357,7 @@ function renderSheet() {
 
 async function openDetail(product, back = false) {
   const productId = product.product_id;
+  if (productId) chatContext.focus_id = String(productId);
   const state = { type: 'detail', product, back, loading: Boolean(productId), error: null };
   openSheet(state);
   if (!productId) return;
@@ -389,7 +403,7 @@ function renderDetail(product, back, state = {}) {
   if (product.description) text.append(el('p', 'detail-desc', clean(product.description)));
 
   const specs = el('dl', 'specs');
-  const omitted = new Set(['_id', 'product_id', 'name', 'price', 'description', 'image_url']);
+  const omitted = new Set(['_id', 'product_id', 'name', 'price', 'description', 'image_url', 'attribute_sources']);
   Object.entries(product).forEach(([key, value]) => {
     if (omitted.has(key) || value == null || value === '' || (Array.isArray(value) && !value.length)) return;
     const label = key.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
@@ -417,7 +431,7 @@ function renderDetail(product, back, state = {}) {
 
   const similar = el('button', 'btn', 'Show similar');
   similar.type = 'button';
-  similar.addEventListener('click', () => { sheet.close(); sendMessage(`Show me pieces similar to the ${name}.`, { interrupt: true }); });
+  similar.addEventListener('click', () => { sheet.close(); showSimilar(product); });
 
   actions.append(ask, save, similar);
   frag.append(actions);
@@ -490,17 +504,15 @@ function buildThinking(label = 'Looking through the collection…') {
   return node;
 }
 
+// Each phrase is read as a change to the pieces on screen (chat_patterns.REFINEMENTS)
 const REFINEMENTS = [
-  ['More affordable', 'Make it more affordable.'],
-  ['More understated', 'Make it more understated.'],
-  ['A bolder statement', 'Make it a bolder statement piece.'],
+  ['More affordable', 'Show me more affordable options'],
+  ['More understated', 'Show me something more understated'],
+  ['A bolder statement', 'Show me something bolder'],
 ];
-
-function withSentenceEnd(text) { return /[.!?]$/.test(text) ? text : `${text}.`; }
 
 function addFollowups(reply) {
   document.querySelectorAll('.followups').forEach(n => n.remove());
-  const base = withSentenceEnd(currentBase);
   const wrap = el('div', 'followups');
   wrap.setAttribute('role', 'group');
   wrap.setAttribute('aria-label', 'Adjust these results');
@@ -508,10 +520,7 @@ function addFollowups(reply) {
   REFINEMENTS.forEach(([label, phrase]) => {
     const chip = el('button', 'chip chip-sm', label);
     chip.type = 'button';
-    chip.addEventListener('click', () => {
-      const next = `${base} ${phrase}`;
-      sendMessage(next, { display: label, base: next, interrupt: true });
-    });
+    chip.addEventListener('click', () => sendMessage(phrase, { display: label, interrupt: true }));
     wrap.append(chip);
   });
   reply.content.append(wrap);
@@ -571,7 +580,6 @@ async function sendMessage(value, opts = {}) {
 
   const id = ++requestId;
   controller = new AbortController();
-  currentBase = opts.base || query;
   const history = conversation.slice(-HISTORY_LIMIT);
   conversation.push(query);
   document.querySelectorAll('.followups').forEach(n => n.remove());
@@ -596,13 +604,19 @@ async function sendMessage(value, opts = {}) {
     if (!event) return;
     if (event.type === 'recommendations') {
       received = true;
-      shown += showProducts(reply, event.products || [], event.filters || {}, copy);
+      const products = event.products || [];
+      const mode = event.mode || 'new';
+      const title = { more: 'more for you', similar: 'with a similar look' }[mode] || 'for you';
+      shown += showProducts(reply, products, event.filters || {}, copy, { title, query: event.query, allowMore: mode !== 'similar' });
+      if (products.length) remember(products, { filters: event.filters || {}, query: event.query ?? null, append: mode === 'more' });
       if (text) thinking.remove();
       else {
         // Keep an indicator under the cards until the reply's first words arrive.
         thinking.lastChild.textContent = 'Writing a reply…';
         reply.content.insertBefore(thinking, copy);
       }
+    } else if (event.type === 'focus') {
+      chatContext.focus_id = event.product_id;
     } else if (event.type === 'token') {
       thinking.remove(); received = true;
       text += event.content ?? '';
@@ -617,7 +631,7 @@ async function sendMessage(value, opts = {}) {
     const response = await fetch(`${API_URL}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify({ message: query, history }),
+      body: JSON.stringify({ message: query, history, context: chatContext }),
       signal: controller.signal,
     });
     if (!response.ok || !response.body) throw new Error(`Chat could not connect (${response.status}). Check that the Tara API is running.`);
@@ -705,10 +719,21 @@ function buildImageBubble(row) {
   };
 }
 
-function imageSummary(active, detected) {
-  if (active) return `Showing only ${active} that look like your photo.`;
-  if (detected) return `Looks like ${CATEGORY_PHRASE[detected]} to me. Here are the closest pieces in the collection.`;
-  return 'Here are the closest pieces in the collection.';
+function describeLook(attributes = {}) {
+  const look = (attributes.look || [])[0];
+  const metal = (attributes.metal_colors || [])[0];
+  const stones = (attributes.stone_colors || [])[0];
+  const words = [look, metal && `${metal}-gold`].filter(Boolean).join(' ');
+  return { words, stones: stones ? ` with ${stones} stones` : '' };
+}
+
+function imageSummary(applied, detected, attributes, chosen) {
+  const { words, stones } = describeLook(attributes);
+  const piece = detected ? CATEGORY_PHRASE[detected].replace(/^an? /, '') : 'piece';
+  const seen = words || stones ? `Looks like a ${words ? `${words} ` : ''}${piece}${stones} to me. ` : detected ? `Looks like ${CATEGORY_PHRASE[detected]} to me. ` : '';
+  if (chosen && applied) return `${seen}Showing only ${applied} that look like your photo.`;
+  if (applied) return `${seen}Here are the closest ${applied} in the collection.`;
+  return `${seen}Here are the closest pieces in the collection.`;
 }
 
 async function searchByImage(file, category = null) {
@@ -741,7 +766,8 @@ async function searchByImage(file, category = null) {
   await runImageSearch(upload, { userRow, reply, results }, category);
 }
 
-function buildCategoryFilter(file, view, active, detected) {
+function buildCategoryFilter(file, view, applied, detected) {
+  const active = applied || 'all';
   const row = el('div', 'image-filters');
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'Show only one type of piece');
@@ -760,7 +786,7 @@ function buildCategoryFilter(file, view, active, detected) {
     row.append(chip);
   };
 
-  if (active) addChip('All types', null);
+  addChip('All types', 'all');
   const ordered = detected ? [detected, ...CATEGORIES.filter(c => c !== detected)] : CATEGORIES;
   ordered.forEach(category => addChip(titleCase(category), category, category === detected));
   return row;
@@ -788,23 +814,67 @@ async function runImageSearch(file, view, category = null) {
       view.results.append(el('div', 'assistant-copy', 'That doesn’t look like jewellery to me. Try a close photo of a ring, necklace, earrings, pendant, bangle or bracelet.'));
       return;
     }
+    const applied = data.applied_category;
     view.results.append(
-      el('div', 'assistant-copy image-summary', imageSummary(category, data.detected_category)),
-      buildCategoryFilter(file, view, category, data.detected_category),
+      el('div', 'assistant-copy image-summary', imageSummary(applied, data.detected_category, data.attributes, Boolean(category))),
+      buildCategoryFilter(file, view, applied, data.detected_category),
     );
-    const title = category ? `like yours in ${category}` : 'like yours';
+    const title = applied ? `like yours in ${applied}` : 'like yours';
+    remember(data.products || []);
     if (!showProducts({ content: view.results }, data.products || [], {}, null, { title, allowMore: false })) {
-      const message = category
-        ? `I couldn’t find any ${category} that look like this. Try another type above.`
+      const message = applied
+        ? `I couldn’t find any ${applied} that look like this. Try another type above.`
         : 'I couldn’t find anything in the collection that looks like this. Try a clearer, closer photo of the piece.';
       view.results.append(el('div', 'assistant-copy', message));
     }
+    (data.groups || []).forEach(group => {
+      showProducts({ content: view.results }, group.products, {}, null, { title: `${group.category} to match`, allowMore: false });
+    });
   } catch (error) {
     if (error.name === 'AbortError' || id !== requestId) return;
     showError({ ...view.reply, content: view.results }, view.userRow, '', error, {
       retryWith: () => searchByImage(file, category),
       title: 'The photo search didn’t finish.',
     });
+  } finally {
+    thinking.remove();
+    if (id === requestId) { controller = null; setBusy(false); }
+  }
+}
+
+async function showSimilar(product) {
+  if (!product.product_id) return;
+  if (busy) controller?.abort();
+  document.querySelectorAll('.followups').forEach(n => n.remove());
+  document.body.classList.add('has-chat');
+  welcome.hidden = true;
+
+  addMessage('user', `Show pieces like the ${clean(product.name) || 'this piece'}`);
+  const reply = addMessage('assistant');
+  const id = ++requestId;
+  controller = new AbortController();
+  const thinking = buildThinking('Finding pieces that look like this…');
+  reply.content.append(thinking);
+  pinned = true;
+  scrollToBottom({ force: true, smooth: true });
+  setBusy(true);
+
+  try {
+    const url = `${API_URL}/api/search/similar/${encodeURIComponent(product.product_id)}?limit=12`;
+    const response = await fetch(url, { signal: controller.signal });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Similar search failed (${response.status}).`);
+    if (id !== requestId) return;
+    thinking.remove();
+    remember(data.products || []);
+    chatContext.focus_id = String(product.product_id);
+    if (!showProducts(reply, data.products || [], {}, null, { title: 'that look like it', allowMore: false })) {
+      reply.content.append(el('div', 'assistant-copy', 'I couldn’t find anything else that looks like this piece.'));
+    }
+  } catch (error) {
+    if (error.name === 'AbortError' || id !== requestId) return;
+    thinking.remove();
+    reply.content.append(el('div', 'assistant-copy', 'I couldn’t load similar pieces just now. Please try again.'));
   } finally {
     thinking.remove();
     if (id === requestId) { controller = null; setBusy(false); }
@@ -818,6 +888,7 @@ function resetChat() {
   setBusy(false);
   messagesEl.replaceChildren();
   conversation = [];
+  chatContext = emptyContext();
   welcome.hidden = false;
   document.body.classList.remove('has-chat');
   input.value = '';

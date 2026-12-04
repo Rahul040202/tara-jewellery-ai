@@ -44,12 +44,26 @@ async def import_to_chroma(json_path: Path) -> None:
         await products_collection.close()
 
 
-async def import_to_chroma_images(json_path: Path, image_root: Path, reset: bool = False, batch_size: int = 64) -> None:
+def load_products(json_path: Path) -> list[Product]:
     with json_path.open("r", encoding="utf-8") as file:
         payload = json.load(file)
     if isinstance(payload, dict):
         payload = payload.get("products") or []
-    products = [Product.model_validate(item) for item in payload]
+    return [Product.model_validate(item) for item in payload]
+
+
+async def update_image_metadata(json_path: Path) -> None:
+    images_collection = ProductImagesCollection()
+    try:
+        await images_collection.ping()
+        updated = await images_collection.update_metadata(load_products(json_path))
+        print(f"Updated image metadata for {updated} products from {json_path}")
+    finally:
+        await images_collection.close()
+
+
+async def import_to_chroma_images(json_path: Path, image_root: Path, reset: bool = False, batch_size: int = 64) -> None:
+    products = load_products(json_path)
 
     images_collection = ProductImagesCollection(image_root=image_root)
     try:
@@ -80,9 +94,10 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--db",
-        choices=("mongo", "chroma", "images"),
+        choices=("mongo", "chroma", "images", "image-metadata"),
         default="mongo",
-        help="Database to import into: mongo, chroma (text) or images (default: mongo)",
+        help="Database to import into: mongo, chroma (text), images, or image-metadata "
+        "(refresh image metadata without re-embedding) (default: mongo)",
     )
     parser.add_argument(
         "--image-root",
@@ -99,6 +114,8 @@ if __name__ == "__main__":
 
     if args.db == "images":
         asyncio.run(import_to_chroma_images(args.json_path, args.image_root, args.reset))
+    elif args.db == "image-metadata":
+        asyncio.run(update_image_metadata(args.json_path))
     else:
         importer = import_to_chroma if args.db == "chroma" else import_to_mongo
         asyncio.run(importer(args.json_path))

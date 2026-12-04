@@ -89,3 +89,37 @@ async def test_delete_products_only_deletes_existing(collection):
 
     assert await collection.delete_products(["ring-1", "missing"]) == 1
     collection._delete.assert_awaited_once_with("product_images", ids=["ring-1"])
+
+
+def test_metadata_keeps_attributes_and_skips_empty_lists():
+    product = Product(
+        product_id="ring-1", category="Rings", metal_colors=["rose"], stone_colors=[], look="modern"
+    )
+    assert ProductImagesCollection._metadata(product) == {
+        "category": "rings", "metal_colors": ["rose"], "look": "modern"
+    }
+
+
+@pytest.mark.asyncio
+async def test_get_embeddings_returns_a_matrix(collection):
+    collection._get.return_value = {"ids": ["ring-1"], "embeddings": [[0.6, 0.8]], "metadatas": [{"category": "rings"}]}
+
+    ids, matrix, metadatas = await collection.get_embeddings(["ring-1"])
+
+    assert ids == ["ring-1"]
+    assert matrix.shape == (1, 2)
+    assert metadatas == [{"category": "rings"}]
+    collection._get.assert_awaited_once_with("product_images", ids=["ring-1"], include=["embeddings", "metadatas"])
+
+
+@pytest.mark.asyncio
+async def test_update_metadata_only_touches_indexed_products(collection):
+    collection._get.return_value = {"ids": ["ring-1"]}
+    chroma_collection = AsyncMock()
+    collection._get_collection = AsyncMock(return_value=chroma_collection)
+    products = [Product(product_id="ring-1", category="Rings", look="modern"), Product(product_id="ring-2")]
+
+    assert await collection.update_metadata(products) == 1
+    chroma_collection.update.assert_awaited_once_with(
+        ids=["ring-1"], metadatas=[{"category": "rings", "look": "modern"}]
+    )

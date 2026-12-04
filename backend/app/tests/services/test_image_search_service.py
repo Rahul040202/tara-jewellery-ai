@@ -2,7 +2,9 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
+import numpy as np
 import pytest
+from PIL import Image
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -18,9 +20,11 @@ def service():
     instance.images = AsyncMock()
     instance.mongo = AsyncMock()
     agent = instance.images.embedding_agent = MagicMock()
-    agent.load_image.return_value = "image"
-    agent.create_embedding_from_image = AsyncMock(return_value=[0.1, 0.2])
+    agent.load_image.return_value = Image.new("RGB", (40, 40), "white")
+    agent.create_embeddings_from_images = AsyncMock(side_effect=lambda images: [[0.1, 0.2]] * len(images))
     agent.classify = AsyncMock(return_value=(0.9, "rings"))
+    agent.category_scores = AsyncMock(return_value={"rings": 0.9, "earrings": 0.1})
+    agent.zero_shot = AsyncMock(return_value=np.array([[0.5, 0.5]]))
     instance.images.search_by_embedding.return_value = [
         ("ring-1", 0.95),
         ("ring-2", 0.81),
@@ -38,18 +42,68 @@ async def test_search_keeps_rank_and_drops_weak_matches(service):
 
     assert result.is_jewellery is True
     assert result.detected_category == "rings"
+    assert result.applied_category == "rings"
     assert [(p.product_id, p.similarity) for p in result.products] == [("ring-1", 0.95), ("ring-2", 0.81)]
     assert result.products[0].image_url.endswith("/images/rings/ring-1.jpg")
     service.images.search_by_embedding.assert_awaited_once_with(
-        [0.1, 0.2], limit=3, where={"category": "rings"}
+        [0.1, 0.2], limit=60, where={"category": "rings"}
     )
     service.mongo.get_products_by_ids.assert_awaited_once_with(["ring-1", "ring-2"])
 
 
 @pytest.mark.asyncio
-async def test_search_without_category_has_no_filter(service):
-    await service.search(b"img", min_similarity=0)
+async def test_search_limits_to_a_confident_detected_category(service):
+    result = await service.search(b"img", min_similarity=0)
+    assert result.applied_category == "rings"
+    assert service.images.search_by_embedding.await_args.kwargs["where"] == {"category": "rings"}
+
+
+@pytest.mark.asyncio
+async def test_search_unsure_category_has_no_filter(service):
+    service.images.embedding_agent.category_scores.return_value = {"rings": 0.4, "bangles": 0.35}
+    result = await service.search(b"img", min_similarity=0)
+    assert result.applied_category is None
     assert service.images.search_by_embedding.await_args.kwargs["where"] is None
+
+
+@pytest.mark.asyncio
+async def test_search_all_categories_has_no_filter(service):
+    await service.search(b"img", category="all", min_similarity=0)
+    assert service.images.search_by_embedding.await_args.kwargs["where"] is None
+
+
+@pytest.mark.asyncio
+async def test_search_reranks_by_metal_colour(service, monkeypatch):
+    from app.services import image_search_service as module
+
+    monkeypatch.setattr(module, "colours_from_cutout", lambda cutout: {"metal_colors": ["rose"], "stone_colors": []})
+    service.images.search_by_embedding.return_value = [("yellow", 0.90), ("rose", 0.88)]
+    service.mongo.get_products_by_ids.side_effect = lambda ids: [
+        Product(product_id=pid, category="Rings", metal_colors=[pid]) for pid in ids
+    ]
+
+    result = await service.search(b"img", min_similarity=0)
+
+    assert [p.product_id for p in result.products] == ["rose", "yellow"]
+    assert result.attributes == {"metal_colors": ["rose"]}
+
+
+@pytest.mark.asyncio
+async def test_search_groups_another_piece_in_the_photo(service, monkeypatch):
+    from app.services import image_search_service as module
+
+    monkeypatch.setattr(module, "pieces", lambda cutout: ["necklace", "earrings"])
+    service.images.embedding_agent.classify.return_value = (0.9, "necklaces")
+    service.images.embedding_agent.category_scores.side_effect = [
+        {"necklaces": 0.9},
+        {"necklaces": 0.95},
+        {"earrings": 0.8},
+    ]
+
+    result = await service.search(b"img", min_similarity=0)
+
+    assert [group.category for group in result.groups] == ["earrings"]
+    assert service.images.search_by_embedding.await_args.kwargs["where"] == {"category": "earrings"}
 
 
 @pytest.mark.asyncio
@@ -67,6 +121,25 @@ async def test_unreadable_image_raises_value_error(service):
     service.images.embedding_agent.load_image.side_effect = ValueError("Could not read image")
     with pytest.raises(ValueError):
         await service.search(b"bad")
+
+
+@pytest.mark.asyncio
+async def test_similar_uses_the_stored_vector_and_skips_the_product(service):
+    service.mongo.get_product.return_value = Product(product_id="ring-1", category="Rings")
+    service.images.get_embeddings.return_value = (["ring-1"], np.array([[0.3, 0.4]]), [{}])
+
+    result = await service.similar("ring-1", limit=5)
+
+    assert [p.product_id for p in result.products] == ["ring-2"]
+    service.images.search_by_embedding.assert_awaited_once_with(
+        [0.3, 0.4], limit=61, where={"category": "rings"}
+    )
+
+
+@pytest.mark.asyncio
+async def test_similar_unknown_product_is_none(service):
+    service.mongo.get_product.return_value = None
+    assert await service.similar("missing") is None
 
 
 @pytest.fixture
@@ -117,5 +190,17 @@ def test_endpoint_passes_limit_and_category(client):
         data={"limit": "5", "category": "Rings"},
     )
     assert response.status_code == 200
-    assert response.json() == {"is_jewellery": True, "detected_category": None, "products": []}
+    assert response.json()["products"] == []
     fake.search.assert_awaited_once_with(b"xx", limit=5, category="rings")
+
+
+def test_endpoint_passes_all_categories(client):
+    test_client, fake = client
+    test_client.post("/search/image", files={"image": ("a.jpg", b"xx", "image/jpeg")}, data={"category": "All"})
+    fake.search.assert_awaited_once_with(b"xx", limit=12, category="all")
+
+
+def test_similar_endpoint_404_for_unknown_product(client):
+    test_client, fake = client
+    fake.similar.return_value = None
+    assert test_client.get("/search/similar/missing").status_code == 404

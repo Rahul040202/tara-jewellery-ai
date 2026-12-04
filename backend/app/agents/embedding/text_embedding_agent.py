@@ -13,7 +13,7 @@ class TextEmbeddingAgent:
         self.text_fields = [
             field
             for field in Product.model_fields
-            if field not in {"product_id", "image_url"}
+            if field not in {"product_id", "image_url", "attribute_sources"}
         ]
 
     async def load_model(self) -> None:

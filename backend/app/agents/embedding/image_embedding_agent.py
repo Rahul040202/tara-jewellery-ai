@@ -79,7 +79,7 @@ class ImageEmbeddingAgent:
         self.batch_size = batch_size
         self.device = device
         self.embedding_model = None
-        self._prompt_embeddings: np.ndarray | None = None
+        self._prompt_embeddings: dict[tuple[str, ...], np.ndarray] = {}
 
     async def load_model(self) -> None:
         self.embedding_model = await asyncio.to_thread(create_model, self.model_name, self.device)
@@ -101,21 +101,29 @@ class ImageEmbeddingAgent:
             except Exception as e:
                 raise RuntimeError("Image embedding model has not been loaded") from e
 
-    async def classify(self, embedding: list[float]) -> tuple[float, str]:
-        """Zero-shot CLIP probability that an image shows jewellery, and its likeliest category."""
-        if self._prompt_embeddings is None:
+    async def _encode_prompts(self, prompts: tuple[str, ...]) -> np.ndarray:
+        if prompts not in self._prompt_embeddings:
             await self._ensure_model()
-            self._prompt_embeddings = await asyncio.to_thread(
+            self._prompt_embeddings[prompts] = await asyncio.to_thread(
                 self.embedding_model.encode,
-                JEWELLERY_PROMPTS + OTHER_PROMPTS,
+                list(prompts),
                 normalize_embeddings=True,
                 convert_to_numpy=True,
             )
+        return self._prompt_embeddings[prompts]
+
+    async def zero_shot(self, embeddings, prompts: list[str]) -> np.ndarray:
+        """Softmax over the prompts for each image embedding, shape (images, prompts)."""
+        matrix = np.asarray(await self._encode_prompts(tuple(prompts)))
         # The model's learned logit scale (~100 for CLIP)
         scale = getattr(self.embedding_model, "logit_scale", 100.0)
-        logits = scale * self._prompt_embeddings @ np.asarray(embedding)
-        probabilities = np.exp(logits - logits.max())
-        probabilities /= probabilities.sum()
+        logits = scale * np.atleast_2d(np.asarray(embeddings, dtype=np.float32)) @ matrix.T
+        probabilities = np.exp(logits - logits.max(axis=1, keepdims=True))
+        return probabilities / probabilities.sum(axis=1, keepdims=True)
+
+    async def classify(self, embedding: list[float]) -> tuple[float, str]:
+        """Zero-shot probability that an image shows jewellery, and its likeliest category."""
+        probabilities = (await self.zero_shot(embedding, JEWELLERY_PROMPTS + OTHER_PROMPTS))[0]
         jewellery = probabilities[: len(JEWELLERY_PROMPTS)]
         category = list(CATEGORY_PROMPTS)[int(jewellery[1:].argmax())]
         return float(jewellery.sum()), category

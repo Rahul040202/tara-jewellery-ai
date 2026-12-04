@@ -32,6 +32,8 @@ services:
       - ./backend/scripts:/app/scripts
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
+        # written by app/scripts/enrich_products.py
+      - ./Data/dataset-enriched:/app/data/enriched:rw
       - ./Data/dataset/images:/app/data/images:rw
         # keep downloaded embedding models between container rebuilds
       - hf_cache:/root/.cache/huggingface

@@ -11,6 +11,7 @@ from app.models.product import Product
 
 COLLECTION_NAME = "product_texts"
 _PRODUCT_FIELDS = set(Product.model_fields)
+_LIST_FIELDS = ("gemstones", "styles", "occasion", "metal_colors", "stone_types", "stone_colors")
 
 
 class ProductTextsCollection(ChromaCollectionBase):
@@ -152,6 +153,11 @@ class ProductTextsCollection(ChromaCollectionBase):
         )
         return self._products_from_result(result)
 
+    async def get_metadatas(self, where: dict[str, Any] | None = None) -> tuple[list[str], list[dict[str, Any]]]:
+        """Ids and metadata of every product matching ``where``, without documents."""
+        result = await self._get(COLLECTION_NAME, where=where, include=["metadatas"])
+        return list(result.get("ids") or []), list(result.get("metadatas") or [])
+
     async def delete_product(self, product_id: str) -> bool:
         if await self.get_product(product_id) is None:
             return False
@@ -207,7 +213,7 @@ class ProductTextsCollection(ChromaCollectionBase):
         products = []
         for metadata in result.get("metadatas") or []:
             values = dict(metadata or {})
-            for field in ("gemstones", "styles", "occasion"):
+            for field in _LIST_FIELDS:
                 value = values.get(field)
                 if isinstance(value, str):
                     try:

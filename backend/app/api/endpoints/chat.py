@@ -3,30 +3,28 @@
 import json
 from collections.abc import AsyncIterator
 import logging
-from typing import Annotated
-
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import ValidationError
 
+from app.schemas.chat import ChatRequest
 from app.services.chat_service import chat_service
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 logger = logging.getLogger(__name__)
 
 
-class ChatRequest(BaseModel):
-    message: str = Field(min_length=1)
-    # Earlier customer messages in this conversation, oldest first. Filters such
-    # as the category carry over to follow-ups that don't restate them.
-    history: list[Annotated[str, Field(max_length=1000)]] = Field(
-        default_factory=list, max_length=20
-    )
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
 async def _events(request: ChatRequest) -> AsyncIterator[str]:
-    async for event in chat_service.respond(request.message, history=request.history):
-        yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+    try:
+        async for event in chat_service.respond(request.message, history=request.history, context=request.context):
+            yield _sse(event)
+    except Exception:
+        logger.exception("Chat failed")
+        yield _sse({"type": "error", "message": "Something went wrong on our side. Please try again."})
 
 
 @router.post("")
@@ -45,7 +43,7 @@ async def chat_websocket(websocket: WebSocket) -> None:
     try:
         request = ChatRequest.model_validate(await websocket.receive_json())
         async for event in chat_service.respond(
-            request.message, history=request.history
+            request.message, history=request.history, context=request.context
         ):
             await websocket.send_json(event)
     except ValidationError as error:

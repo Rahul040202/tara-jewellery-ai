@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.db import ChromaDB, MongoDB
@@ -10,6 +11,21 @@ from app.models.product import Product
 from app.schemas.query_intent import QueryIntent
 
 logger = logging.getLogger(__name__)
+
+# Sort key per sort option, and whether it is descending
+_SORTS = {
+    "price_asc": ("price", False),
+    "price_desc": ("price", True),
+    "weight_asc": ("weight_grams", False),
+    "weight_desc": ("weight_grams", True),
+}
+
+
+@dataclass
+class SearchResult:
+    products: list[Product]
+    # Filters dropped to find anything, e.g. ["style", "stone"]
+    relaxed: list[str] = field(default_factory=list)
 
 
 class SearchService:
@@ -41,6 +57,18 @@ class SearchService:
         async with self._clients() as (_, mongo):
             return await mongo.find_products_named_in(query, limit=limit)
 
+    async def get_products(self, product_ids: list[str]) -> list[Product]:
+        """Products in the order given; unknown ids are skipped."""
+        async with self._clients() as (_, mongo):
+            return await mongo.get_products_by_ids(product_ids)
+
+    async def best_distance(self, embedding: list[float]) -> float | None:
+        """Distance to the closest product text; large means the query is off-catalog."""
+        async with self._clients() as (chroma, _):
+            result = await chroma.search_by_embedding(embedding, limit=1)
+        distances = result.get("distances") or []
+        return float(distances[0][0]) if distances and distances[0] else None
+
     async def catalog_overview(self, samples_per_category: int = 2) -> list[dict[str, Any]]:
         async with self._clients() as (_, mongo):
             return await mongo.catalog_overview(samples_per_category=samples_per_category)
@@ -54,29 +82,51 @@ class SearchService:
         embedding: list[float] | None = None,
         named_products: list[Product] | None = None,
     ) -> list[Product]:
+        result = await self.search(
+            query, limit=limit, intent=intent, embedding=embedding, named_products=named_products
+        )
+        return result.products
+
+    async def search(
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        intent: QueryIntent | None = None,
+        embedding: list[float] | None = None,
+        named_products: list[Product] | None = None,
+        exclude_ids: list[str] | None = None,
+    ) -> SearchResult:
         """Named products first, then semantic matches for the filters.
 
-        ``embedding`` and ``named_products`` can be passed in if precomputed.
+        ``embedding`` and ``named_products`` can be passed in if precomputed. ``exclude_ids``
+        skips products already shown, for "show more".
         """
         if limit < 1:
             raise ValueError("limit must be positive")
+        exclude = set(exclude_ids or [])
 
         async with self._clients() as (chroma, mongo):
             if named_products is None:
                 named_products = await mongo.find_products_named_in(query)
-            if embedding is None:
-                embedding = await chroma.embedding_agent.create_embeddings_from_text(query)
+            named_products = [p for p in named_products if p.product_id not in exclude]
 
             # Named product: ignore inferred filters, keep neighbours in its category.
             if named_products:
-                stages = [_category_intent(named_products[0])]
+                stages = [(_category_intent(named_products[0]), [])]
             else:
                 stages = _relaxation_stages(intent)
+            wanted = limit + len(named_products) + len(exclude)
             similar: list[Product] = []
-            for stage in stages:
-                similar = await self._semantic_search(
-                    chroma, mongo, embedding, stage, limit + len(named_products)
-                )
+            relaxed: list[str] = []
+            for stage, relaxed in stages:
+                if stage is not None and stage.sort:
+                    similar = await self._sorted(chroma, mongo, stage, exclude, wanted)
+                else:
+                    if embedding is None:
+                        embedding = await chroma.embedding_agent.create_embeddings_from_text(query)
+                    similar = await self._semantic_search(chroma, mongo, embedding, stage, wanted)
+                similar = [product for product in similar if product.product_id not in exclude]
                 if similar:
                     break
 
@@ -84,7 +134,21 @@ class SearchService:
             merged = list(named_products) + [
                 product for product in similar if product.product_id not in seen
             ]
-            return merged[:limit]
+            return SearchResult(merged[:limit], relaxed if similar else [])
+
+    async def _sorted(
+        self, chroma: ChromaDB, mongo: MongoDB, intent: QueryIntent, exclude: set[str], limit: int
+    ) -> list[Product]:
+        """Every product matching the filters, ordered by price or weight."""
+        key, descending = _SORTS[intent.sort]
+        ids, metadatas = await chroma.get_metadatas(intent.to_chroma_where())
+        rows = [
+            (metadata[key], product_id)
+            for product_id, metadata in zip(ids, metadatas)
+            if product_id not in exclude and isinstance((metadata or {}).get(key), (int, float))
+        ]
+        rows.sort(reverse=descending)
+        return await mongo.get_products_by_ids([product_id for _, product_id in rows[:limit]])
 
     async def _semantic_search(
         self,
@@ -112,7 +176,7 @@ class SearchService:
             embedding, limit=min(max(limit * 25, 100), 500)
         )
         products = await mongo.get_products_by_ids(_flatten_ids(result))
-        return [product for product in products if _matches_intent(product, intent)][:limit]
+        return [product for product in products if intent.matches(product)][:limit]
 
 
 search_service = SearchService()
@@ -134,39 +198,35 @@ def _category_intent(product: Product) -> QueryIntent | None:
         return None
 
 
-def _relaxation_stages(intent: QueryIntent | None) -> list[QueryIntent | None]:
-    """Full filters, then without styles/occasions. Hard constraints are never dropped."""
-    if intent is None or intent.to_chroma_where() is None:
-        return [None]
-    stages: list[QueryIntent | None] = [intent]
-    if intent.styles or intent.occasion:
-        relaxed = intent.without_soft_filters()
-        stages.append(relaxed if relaxed.to_chroma_where() is not None else None)
+def _relaxation_stages(intent: QueryIntent | None) -> list[tuple[QueryIntent | None, list[str]]]:
+    """Full filters, then fewer of the descriptive ones, each with what was dropped.
+
+    Hard constraints (category, who it's for, purity, price, weight, exclusions) are never dropped.
+    """
+    if intent is None or not (intent.has_filters() or intent.sort):
+        return [(None, [])]
+    stages = [(intent, [])]
+    steps = (
+        ("style", {"styles": [], "occasion": [], "look": None}),
+        # A named stone falls back to any coloured stone
+        ("stone", {"stone_types": [], "stone_colors": [], "gemstones": _with_stone(intent)}),
+        ("gold colour", {"metal_colors": []}),
+    )
+    current, dropped = intent, []
+    for name, update in steps:
+        relaxed = current.model_copy(update=update)
+        if relaxed.model_dump() == current.model_dump():
+            continue
+        current, dropped = relaxed, [*dropped, name]
+        usable = current.has_filters() or current.sort
+        stages.append((current if usable else None, dropped))
     return stages
 
 
-def _matches_intent(product: Product, intent: QueryIntent) -> bool:
-    """Check extracted constraints against Mongo product data for legacy indexes."""
-    for field in ("category", "target_gender", "metal", "metal_purity"):
-        requested = getattr(intent, field)
-        actual = getattr(product, field)
-        if requested and (actual or "").casefold() != requested.casefold():
-            return False
-
-    for field in ("gemstones", "styles", "occasion"):
-        actual_values = {value.casefold() for value in getattr(product, field)}
-        if any(value.casefold() not in actual_values for value in getattr(intent, field)):
-            return False
-
-    if intent.min_price is not None and (
-        product.price is None or product.price < intent.min_price
-    ):
-        return False
-    if intent.max_price is not None and (
-        product.price is None or product.price > intent.max_price
-    ):
-        return False
-    return True
+def _with_stone(intent: QueryIntent) -> list[str]:
+    if intent.stone_types or intent.stone_colors:
+        return list(dict.fromkeys([*intent.gemstones, "Stone"]))
+    return list(intent.gemstones)
 
 
 async def search_products(

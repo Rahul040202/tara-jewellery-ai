@@ -12,6 +12,8 @@ from app.services.catalog_overview import format_inr
 from app.services.search_service import search_products
 
 _SYSTEM_PROMPT = load_prompt("sales_agent")
+_PRODUCT_QA_PROMPT = load_prompt("product_qa")
+_JEWELLERY_QA_PROMPT = load_prompt("jewellery_qa")
 # Fewer products in the prompt means a faster first token.
 _MAX_PROMPT_PRODUCTS = 3
 _MAX_DESCRIPTION_CHARS = 240
@@ -34,9 +36,15 @@ def _describe(product: Mapping[str, Any], *, detailed: bool) -> str:
     )
     if metal:
         parts.append(f"metal: {metal}")
-    for field in ("gemstones", "styles", "occasion") if detailed else ("gemstones",):
-        if product.get(field):
-            parts.append(f"{field}: {', '.join(map(str, product[field]))}")
+    if product.get("metal_colors"):
+        parts.append(f"gold colour: {', '.join(product['metal_colors'])}")
+    stones = product.get("stone_types") or product.get("gemstones")
+    if stones:
+        parts.append(f"stones: {', '.join(map(str, stones))}")
+    for field in ("stone_colors", "look", "styles", "occasion") if detailed else ("look",):
+        value = product.get(field)
+        if value:
+            parts.append(f"{field.replace('_', ' ')}: {', '.join(map(str, value)) if isinstance(value, list) else value}")
     if product.get("target_gender"):
         parts.append(f"for: {product['target_gender']}")
     if product.get("price") is not None:
@@ -61,6 +69,7 @@ def _messages(
     products: list[Any],
     named_count: int = 0,
     history: list[str] | None = None,
+    notes: list[str] | None = None,
 ) -> list[dict[str, str]]:
     items = [_as_dict(product) for product in products[:_MAX_PROMPT_PRODUCTS]]
     if not items:
@@ -82,6 +91,8 @@ def _messages(
     if history:
         recent = "\n".join(f"- {text}" for text in history[-3:])
         earlier = f"Earlier customer messages (oldest first):\n{recent}\n\n"
+    if notes:
+        catalog += "\n\nNotes for your reply:\n" + "\n".join(f"- {note}" for note in notes)
     return [
         {"role": "system", "content": _SYSTEM_PROMPT},
         {"role": "user", "content": f"{earlier}Customer request: {message}\n\n{catalog}"},
@@ -105,10 +116,35 @@ async def stream_recommendation_reply(
     *,
     named_count: int = 0,
     history: list[str] | None = None,
+    notes: list[str] | None = None,
 ) -> AsyncIterator[str]:
     """Stream the grounded assistant reply for already retrieved products."""
     async for content in stream_chat(
-        _messages(message, products, named_count, history),
+        _messages(message, products, named_count, history, notes),
         options=_REPLY_OPTIONS,
     ):
+        yield content
+
+
+async def stream_product_answer(message: str, products: list[Any]) -> AsyncIterator[str]:
+    """Answer a question about specific pieces (one, or two to compare) from their details."""
+    lines = "\n".join(f"{index}. {_describe(_as_dict(p), detailed=True)}" for index, p in enumerate(products, 1))
+    messages = [
+        {"role": "system", "content": _PRODUCT_QA_PROMPT},
+        {"role": "user", "content": f"Customer question: {message}\n\nThe piece(s) they mean:\n{lines}"},
+    ]
+    async for content in stream_chat(messages, options=_REPLY_OPTIONS):
+        yield content
+
+
+async def stream_general_answer(message: str, history: list[str] | None = None) -> AsyncIterator[str]:
+    """Answer a general jewellery question, with no catalog products."""
+    earlier = ""
+    if history:
+        earlier = "Earlier customer messages (oldest first):\n" + "\n".join(f"- {t}" for t in history[-3:]) + "\n\n"
+    messages = [
+        {"role": "system", "content": _JEWELLERY_QA_PROMPT},
+        {"role": "user", "content": f"{earlier}Customer question: {message}"},
+    ]
+    async for content in stream_chat(messages, options=_REPLY_OPTIONS):
         yield content

@@ -1,5 +1,7 @@
 """Request and response models for product API operations."""
 
+from typing import Any
+
 from fastapi import UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,6 +22,10 @@ class ProductSchema(BaseModel):
     size: str | None = None
     weight_grams: float | None = None
     description: str | None = None
+    metal_colors: list[str] = Field(default_factory=list)
+    stone_types: list[str] = Field(default_factory=list)
+    stone_colors: list[str] = Field(default_factory=list)
+    look: str | None = None
 
 
 class ProductCreateRequest(ProductSchema):
@@ -52,6 +58,10 @@ class ProductUpdateRequest(BaseModel):
     size: str | None = None
     weight_grams: float | None = None
     description: str | None = None
+    metal_colors: list[str] | None = None
+    stone_types: list[str] | None = None
+    stone_colors: list[str] | None = None
+    look: str | None = None
 
 
 class ProductDeleteRequest(BaseModel):
@@ -109,7 +119,37 @@ class ImageMatch(Product):
     similarity: float = Field(description="Cosine similarity to the uploaded image (0 to 1)")
 
 
+class ImageMatchGroup(BaseModel):
+    category: str
+    products: list[ImageMatch]
+
+
 class ImageSearchResponse(BaseModel):
     is_jewellery: bool = Field(description="False when the upload does not look like jewellery")
     detected_category: str | None = Field(default=None, description="Likeliest category of the uploaded piece")
+    applied_category: str | None = Field(default=None, description="Category the results were limited to")
+    attributes: dict[str, list[str]] = Field(
+        default_factory=dict, description="Metal colour, stone colour and look seen in the photo"
+    )
     products: list[ImageMatch]
+    groups: list[ImageMatchGroup] = Field(
+        default_factory=list, description="Matches for other pieces in the photo, e.g. earrings with a necklace"
+    )
+
+
+class SimilarProductsResponse(BaseModel):
+    product_id: str
+    products: list[ImageMatch]
+
+
+class ProductSearchRequest(BaseModel):
+    """The next page of a chat search: same text and filters, without the pieces already shown."""
+
+    query: str = Field(min_length=1, max_length=1000)
+    filters: dict[str, Any] = Field(default_factory=dict)
+    exclude_ids: list[str] = Field(default_factory=list, max_length=500)
+    limit: int = Field(default=9, ge=1, le=50)
+
+
+class ProductSearchResponse(BaseModel):
+    products: list[Product]

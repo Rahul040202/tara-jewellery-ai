@@ -117,3 +117,25 @@ async def test_empty_batch_skips_model():
     agent = ImageEmbeddingAgent()
     assert await agent.create_embeddings_from_images([]) == []
     assert agent.embedding_model is None
+
+
+@pytest.mark.asyncio
+async def test_zero_shot_scores_each_image_and_caches_prompts():
+    encoded = []
+
+    class FakeModel:
+        logit_scale = 10.0
+
+        def encode(self, prompts, **kwargs):
+            encoded.append(tuple(prompts))
+            return np.array([[1.0, 0.0], [0.0, 1.0]])
+
+    agent = ImageEmbeddingAgent()
+    agent.embedding_model = FakeModel()
+
+    probabilities = await agent.zero_shot([[1.0, 0.0], [0.0, 1.0]], ["a", "b"])
+    await agent.zero_shot([1.0, 0.0], ["a", "b"])
+
+    assert probabilities.shape == (2, 2)
+    assert probabilities[0, 0] > 0.99 and probabilities[1, 1] > 0.99
+    assert encoded == [("a", "b")]

@@ -103,7 +103,8 @@ class ProductService:
             deleted = await mongo.delete_products(product_ids)
             if deleted:
                 for product in existing:
-                    category = product.category
+                    # Image folders are lowercase, like the image URLs
+                    category = (product.category or "").strip().lower()
                     product_id = product.product_id
                     if (
                         product_id 

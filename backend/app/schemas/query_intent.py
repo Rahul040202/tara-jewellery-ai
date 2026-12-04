@@ -15,8 +15,12 @@ from pydantic import (
 from app.constants.catalog import (
     CATEGORIES,
     GEMSTONES,
+    LOOKS,
+    METAL_COLORS,
     METAL_PURITIES,
     METALS,
+    STONE_COLORS,
+    STONE_TYPES,
     TARGET_GENDERS,
 )
 from app.constants.intent_patterns import (
@@ -32,6 +36,22 @@ TargetGender = Literal[*TARGET_GENDERS]
 Metal = Literal[*METALS]
 MetalPurity = Literal[*METAL_PURITIES]
 Gemstone = Literal[*GEMSTONES]
+MetalColor = Literal[*METAL_COLORS]
+StoneType = Literal[*STONE_TYPES]
+StoneColor = Literal[*STONE_COLORS]
+Look = Literal[*LOOKS]
+Sort = Literal["price_asc", "price_desc", "weight_asc", "weight_desc"]
+Clearable = Literal["price", "category", "gender", "metal", "stones", "all"]
+# Fields reset by each "clear" value
+_CLEARS = {
+    "price": ("min_price", "max_price"),
+    "category": ("category", "categories"),
+    "gender": ("target_gender",),
+    "metal": ("metal_purity", "metal_colors"),
+    "stones": ("gemstones", "stone_types", "stone_colors", "exclude_gemstones"),
+}
+# A shopper asking for men's or women's pieces will take unisex ones too
+_WITH_UNISEX = {"Men", "Women"}
 
 _CHOICES = {
     "category": CATEGORIES,
@@ -76,6 +96,20 @@ class QueryIntent(BaseModel):
     occasion: list[str] = Field(default_factory=list)
     min_price: float | None = Field(default=None, ge=0)
     max_price: float | None = Field(default=None, ge=0)
+    categories: list[ProductCategory] = Field(
+        default_factory=list, description="Several categories, any of them (e.g. earrings and necklaces)"
+    )
+    metal_colors: list[MetalColor] = Field(default_factory=list, description="Gold colour, any of them")
+    stone_types: list[StoneType] = Field(default_factory=list, description="Named stones, any of them")
+    stone_colors: list[StoneColor] = Field(default_factory=list, description="Stone colours, any of them")
+    look: Look | None = Field(default=None, description="Traditional or modern design")
+    min_weight: float | None = Field(default=None, ge=0, description="Grams")
+    max_weight: float | None = Field(default=None, ge=0, description="Grams")
+    sort: Sort | None = Field(default=None, description="Order results by price or weight")
+    exclude_gemstones: list[Gemstone] = Field(default_factory=list, description="Gemstones the customer does not want")
+    # Not filters: metals the catalog does not carry, and filters this message resets
+    unavailable: list[str] = Field(default_factory=list)
+    clear: list[Clearable] = Field(default_factory=list)
 
     @field_validator(
         "category", "target_gender", "metal", "metal_purity", mode="before"
@@ -153,29 +187,120 @@ class QueryIntent(BaseModel):
             updates["min_price"], updates["max_price"] = other.min_price, other.max_price
         return QueryIntent.model_validate({**self.model_dump(), **updates})
 
+    def merged_with(self, previous: "QueryIntent") -> "QueryIntent":
+        """This message's filters on top of the conversation's: new values win, exclusions and clears remove old ones."""
+        data = previous.model_dump()
+        for field, value in self.model_dump().items():
+            if value not in (None, []):
+                data[field] = value
+        if self.category or self.categories:
+            data["category"], data["categories"] = self.category, list(self.categories)
+        if self.min_price is not None or self.max_price is not None:
+            data["min_price"], data["max_price"] = self.min_price, self.max_price
+        if self.min_weight is not None or self.max_weight is not None:
+            data["min_weight"], data["max_weight"] = self.min_weight, self.max_weight
+        data["gemstones"] = [g for g in data["gemstones"] if g not in self.exclude_gemstones]
+        data["exclude_gemstones"] = [g for g in data["exclude_gemstones"] if g not in self.gemstones]
+        data["unavailable"], data["clear"] = list(self.unavailable), []
+        for name in self.clear:
+            fields = [f for group in _CLEARS.values() for f in group] if name == "all" else _CLEARS[name]
+            for field in fields:
+                data[field] = [] if isinstance(data[field], list) else None
+            if name == "all":
+                data.update(styles=[], occasion=[], look=None, sort=None, min_weight=None, max_weight=None)
+        return QueryIntent.model_validate(data)
+
+    @classmethod
+    def from_filters(cls, filters: dict[str, object] | None) -> "QueryIntent":
+        """Filters sent back by the page; unknown or invalid values are dropped."""
+        known = {key: value for key, value in (filters or {}).items() if key in cls.model_fields}
+        try:
+            return cls.model_validate(known)
+        except ValueError:
+            return cls()
+
+    def as_filters(self) -> dict[str, object]:
+        """The applied filters, for the page to send back with the next message."""
+        return self.model_dump(exclude_defaults=True, exclude={"unavailable", "clear"})
+
+    def has_filters(self) -> bool:
+        return self.to_chroma_where() is not None
+
     def without_soft_filters(self) -> "QueryIntent":
-        """Drop styles and occasions, which rarely match catalog values exactly."""
-        return self.model_copy(update={"styles": [], "occasion": []})
+        """Drop styles, occasions and look, which are matched loosely."""
+        return self.model_copy(update={"styles": [], "occasion": [], "look": None})
 
     def to_chroma_where(self) -> dict[str, object] | None:
         """Build a Chroma metadata filter from the extracted product attributes."""
         conditions: list[dict[str, object]] = []
-        for field in ("category", "target_gender", "metal", "metal_purity"):
+        if self.categories:
+            conditions.append({"category": {"$in": list(self.categories)}})
+        elif self.category:
+            conditions.append({"category": {"$eq": self.category}})
+        if self.target_gender in _WITH_UNISEX:
+            conditions.append({"target_gender": {"$in": [self.target_gender, "Unisex"]}})
+        elif self.target_gender:
+            conditions.append({"target_gender": {"$eq": self.target_gender}})
+        for field in ("metal", "metal_purity", "look"):
             value = getattr(self, field)
             if value:
                 conditions.append({field: {"$eq": value}})
 
+        # Each named value must be there...
         for field in ("gemstones", "styles", "occasion"):
             for value in getattr(self, field):
                 conditions.append({field: {"$contains": value}})
+        # ...while several colours or stones mean any of them
+        for field in ("metal_colors", "stone_types", "stone_colors"):
+            options = [{field: {"$contains": value}} for value in getattr(self, field)]
+            if options:
+                conditions.append(options[0] if len(options) == 1 else {"$or": options})
+        for value in self.exclude_gemstones:
+            conditions.append({"gemstones": {"$not_contains": value}})
 
-        if self.min_price is not None:
-            conditions.append({"price": {"$gte": self.min_price}})
-        if self.max_price is not None:
-            conditions.append({"price": {"$lte": self.max_price}})
+        for field, low, high in (("price", self.min_price, self.max_price), ("weight_grams", self.min_weight, self.max_weight)):
+            if low is not None:
+                conditions.append({field: {"$gte": low}})
+            if high is not None:
+                conditions.append({field: {"$lte": high}})
 
         if not conditions:
             return None
         if len(conditions) == 1:
             return conditions[0]
         return {"$and": conditions}
+
+    def matches(self, product) -> bool:
+        """The same filter as to_chroma_where, checked against a product."""
+        def same(a, b) -> bool:
+            return (a or "").casefold() == (b or "").casefold()
+
+        categories = self.categories or ([self.category] if self.category else [])
+        if categories and not any(same(product.category, c) for c in categories):
+            return False
+        if self.target_gender:
+            allowed = {self.target_gender, "Unisex"} if self.target_gender in _WITH_UNISEX else {self.target_gender}
+            if not any(same(product.target_gender, g) for g in allowed):
+                return False
+        for field in ("metal", "metal_purity", "look"):
+            if getattr(self, field) and not same(getattr(product, field, None), getattr(self, field)):
+                return False
+        for field in ("gemstones", "styles", "occasion"):
+            actual = {value.casefold() for value in getattr(product, field, [])}
+            if any(value.casefold() not in actual for value in getattr(self, field)):
+                return False
+        for field in ("metal_colors", "stone_types", "stone_colors"):
+            wanted = getattr(self, field)
+            if wanted and not set(wanted) & set(getattr(product, field, [])):
+                return False
+        if set(self.exclude_gemstones) & set(product.gemstones):
+            return False
+        for value, low, high in (
+            (product.price, self.min_price, self.max_price),
+            (product.weight_grams, self.min_weight, self.max_weight),
+        ):
+            if (low is not None or high is not None) and value is None:
+                return False
+            if (low is not None and value < low) or (high is not None and value > high):
+                return False
+        return True

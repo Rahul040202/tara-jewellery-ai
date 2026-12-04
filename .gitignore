@@ -219,3 +219,6 @@ __marimo__/
 
 #MacOS
 .DS_Store
+
+# Cut-out catalog images (app/agents/embedding/image_preprocessing.py)
+Data/cutouts/

@@ -93,6 +93,7 @@ class ChromaCollectionBase:
         where: dict[str, Any] | None = None,
         limit: int | None = None,
         offset: int = 0,
+        include: list[str] | None = None,
     ) -> dict[str, Any]:
         chroma_collection = await self._get_collection(collection)
         return await chroma_collection.get(
@@ -100,7 +101,7 @@ class ChromaCollectionBase:
             where=where,
             limit=limit,
             offset=offset,
-            include=["documents", "metadatas"],
+            include=include or ["documents", "metadatas"],
         )
 
     async def _delete(

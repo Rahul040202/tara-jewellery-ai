@@ -16,6 +16,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-300}
+      # keep rembg's background-removal model in the persisted cache
+      U2NET_HOME: /root/.cache/huggingface/rembg
     depends_on:
       mongodb:
         condition: service_healthy
@@ -32,6 +34,10 @@ services:
       - ./backend/scripts:/app/scripts
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
+        # written by app/scripts/enrich_products.py
+      - ./Data/dataset-enriched:/app/data/enriched:rw
+        # cut-out catalog images, reused when re-indexing
+      - ./Data/cutouts:/app/data/cutouts:rw
       - ./Data/dataset/images:/app/data/images:rw
         # keep downloaded embedding models between container rebuilds
       - hf_cache:/root/.cache/huggingface

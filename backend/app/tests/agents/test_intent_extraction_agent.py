@@ -26,13 +26,13 @@ from app.schemas.query_intent import QueryIntent
         ("diamond pendant for a special occasion", '{"category":"Pendants","gemstones":["Diamond"],"occasion":["Special Occasion"]}', {"category": "Pendants", "gemstones": ["Diamond"], "occasion": ["Special Occasion"]}),
         ("everyday earrings under 8000", '{"category":"Earrings","occasion":["Everyday Wear"],"max_price":8000}', {"category": "Earrings", "occasion": ["Everyday Wear"], "max_price": 8000}),
         ("bridal necklace with stones", '{"category":"Necklaces","gemstones":["Stone"],"occasion":["Bridal Wear"]}', {"category": "Necklaces", "gemstones": ["Stone"], "occasion": ["Bridal Wear"]}),
-        ("modern style bangles", '{"category":"Bangles","styles":["Modern"]}', {"category": "Bangles", "styles": ["Modern"]}),
-        ("traditional gold earrings for women", '{"category":"Earrings","target_gender":"Women","metal":"Gold","styles":["Traditional"]}', {"category": "Earrings", "target_gender": "Women", "metal": "Gold", "styles": ["Traditional"]}),
+        ("modern style bangles", '{"category":"Bangles","styles":["Modern"]}', {"category": "Bangles", "styles": ["Modern"], "look": "modern"}),
+        ("traditional gold earrings for women", '{"category":"Earrings","target_gender":"Women","metal":"Gold","styles":["Traditional"]}', {"category": "Earrings", "target_gender": "Women", "metal": "Gold", "styles": ["Traditional"], "look": "traditional"}),
         ("unisex gold pendant", '{"category":"Pendants","target_gender":"Unisex","metal":"Gold"}', {"category": "Pendants", "target_gender": "Unisex", "metal": "Gold"}),
         ("rings from 10000 upwards", '{"category":"Rings","min_price":10000}', {"category": "Rings", "min_price": 10000}),
         ("show me jewelry", '{"gemstones":[],"styles":[],"occasion":[]}', {}),
         ("gold bangles with diamonds below 75000", '{"category":"Bangles","metal":"Gold","gemstones":["Diamond"],"max_price":75000}', {"category": "Bangles", "metal": "Gold", "gemstones": ["Diamond"], "max_price": 75000}),
-        ("silver earrings", '{"category":"Earrings","gemstones":[],"styles":[],"occasion":[]}', {"category": "Earrings"}),
+        ("silver earrings", '{"category":"Earrings","gemstones":[],"styles":[],"occasion":[]}', {"category": "Earrings", "unavailable": ["silver"]}),
     ],
 )
 async def test_extract_query_intent_cases(query, response, expected, monkeypatch):
@@ -51,7 +51,9 @@ async def test_extract_query_intent_cases(query, response, expected, monkeypatch
         "content": f"Customer query:\n{query}",
     }
     assert mock_chat.await_args.kwargs["format"] == intent_extraction_agent._INTENT_SCHEMA
-    assert set(intent_extraction_agent._INTENT_SCHEMA["required"]) == set(QueryIntent.model_fields)
+    # The LLM fills the core filters; the rules handle the rest
+    assert set(intent_extraction_agent._INTENT_SCHEMA["required"]) == set(intent_extraction_agent._LLM_FIELDS)
+    assert set(intent_extraction_agent._INTENT_SCHEMA["properties"]) == set(intent_extraction_agent._LLM_FIELDS)
     assert mock_chat.await_args.kwargs["options"] == {"temperature": 0, "num_predict": 256}
 
 
@@ -102,10 +104,10 @@ async def test_llm_values_never_override_rules_and_are_grounded(monkeypatch):
         ("earrings 20,000 - 40,000", {"category": "Earrings", "min_price": 20000, "max_price": 40000}),
         ("diamond earrings around 1L", {"category": "Earrings", "gemstones": ["Diamond"], "min_price": 80000, "max_price": 120000}),
         ("18 karat diamond pendant above 1 lakh", {"category": "Pendants", "metal_purity": "18K", "gemstones": ["Diamond"], "min_price": 100000}),
-        ("necklace without diamonds", {"category": "Necklaces"}),
+        ("necklace without diamonds", {"category": "Necklaces", "exclude_gemstones": ["Diamond"]}),
         ("couple rings for him and her", {"category": "Rings"}),
-        ("earrings and necklace set", {}),
-        ("rings for 2 and 3 year olds", {"category": "Rings"}),
+        ("earrings and necklace set", {"categories": ["Earrings", "Necklaces"]}),
+        ("rings for 2 and 3 year olds", {"category": "Rings", "target_gender": "Kids"}),
         ("show me jewelry", {}),
     ],
 )

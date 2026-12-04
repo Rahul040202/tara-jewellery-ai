@@ -1,10 +1,14 @@
 """ChromaDB operations for image embeddings of jewellery products."""
 
+import asyncio
 import logging
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from app.agents.embedding import ImageEmbeddingAgent
+from app.agents.embedding.image_preprocessing import cached_cut_out
 from app.core.config import settings
 from app.db.chroma.base import ChromaCollectionBase
 from app.models.product import Product
@@ -12,7 +16,10 @@ from app.models.product import Product
 logger = logging.getLogger(__name__)
 
 COLLECTION_NAME = "product_images"
-_METADATA_FIELDS = ("category", "metal", "metal_purity", "target_gender", "price")
+_METADATA_FIELDS = (
+    "category", "metal", "metal_purity", "target_gender", "price",
+    "metal_colors", "stone_types", "stone_colors", "look",
+)
 
 
 class ProductImagesCollection(ChromaCollectionBase):
@@ -22,10 +29,12 @@ class ProductImagesCollection(ChromaCollectionBase):
         self,
         embedding_agent: ImageEmbeddingAgent | None = None,
         image_root: str | Path | None = None,
+        cutout_cache: str | Path | None = settings.image_cutout_cache,
     ) -> None:
         super().__init__()
         self.embedding_agent = embedding_agent or ImageEmbeddingAgent()
         self.image_root = Path(image_root or settings.image_root)
+        self.cutout_cache = Path(cutout_cache) if cutout_cache else None
 
     def image_path(self, product: Product) -> Path:
         category = (product.category or "").strip().lower()
@@ -40,12 +49,12 @@ class ProductImagesCollection(ChromaCollectionBase):
         for product in products:
             path = self.image_path(product)
             try:
-                image = self.embedding_agent.load_image(path)
-            except ValueError:
+                cutout = await asyncio.to_thread(cached_cut_out, path, self.cutout_cache)
+            except (ValueError, OSError):
                 logger.warning("Skipping %s: no readable image at %s", product.product_id, path)
                 continue
             ids.append(product.product_id)
-            images.append(image)
+            images.append(cutout.image)
             documents.append(str(path))
             metadatas.append(self._metadata(product))
 
@@ -76,6 +85,27 @@ class ProductImagesCollection(ChromaCollectionBase):
         # Squared L2 between unit vectors: d = 2 - 2cos
         return [(product_id, 1 - distance / 2) for product_id, distance in zip(ids, distances)]
 
+    async def get_embeddings(
+        self, product_ids: list[str] | None = None
+    ) -> tuple[list[str], np.ndarray, list[dict[str, Any]]]:
+        """Stored ids, embeddings and metadata; every product when product_ids is None."""
+        result = await self._get(COLLECTION_NAME, ids=product_ids, include=["embeddings", "metadatas"])
+        embeddings = result.get("embeddings")
+        matrix = np.asarray(embeddings if embeddings is not None else [], dtype=np.float32)
+        return result.get("ids") or [], matrix, result.get("metadatas") or []
+
+    async def update_metadata(self, products: list[Product]) -> int:
+        """Refresh stored metadata without re-embedding the images."""
+        existing = set((await self._get(COLLECTION_NAME, ids=[p.product_id for p in products], include=[])).get("ids") or [])
+        products = [product for product in products if product.product_id in existing]
+        if products:
+            collection = await self._get_collection(COLLECTION_NAME)
+            await collection.update(
+                ids=[product.product_id for product in products],
+                metadatas=[self._metadata(product) for product in products],
+            )
+        return len(products)
+
     async def delete_products(self, product_ids: list[str]) -> int:
         if not product_ids:
             return 0
@@ -97,10 +127,11 @@ class ProductImagesCollection(ChromaCollectionBase):
 
     @staticmethod
     def _metadata(product: Product) -> dict[str, Any]:
+        # Chroma rejects empty lists
         metadata = {
             field: getattr(product, field)
             for field in _METADATA_FIELDS
-            if getattr(product, field) is not None
+            if getattr(product, field) not in (None, [])
         }
         if "category" in metadata:
             metadata["category"] = metadata["category"].strip().lower()

@@ -28,6 +28,7 @@ async def test_add_product(product, service):
     result = await product_service.create_product(product)
 
     assert result.product_id == product.product_id
+    assert result.image_url == "/images/rings/ring-1001.jpg"
     mongo.insert_product.assert_awaited_once()
     chroma.upsert_product.assert_awaited_once()
 

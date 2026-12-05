@@ -623,7 +623,7 @@ async function sendMessage(value, opts = {}) {
         const matchResp = { product_id: productId, available_categories: meta.available_categories || [], groups: event.groups || [] };
         const fetchFn = cats => {
           const u = `${API_URL}/api/search/matching-set/${encodeURIComponent(productId || '')}`;
-          return fetch(`${u}?categories=${encodeURIComponent(cats.join(','))}&limit=6`).then(r => r.json());
+          return fetchJson(`${u}?categories=${encodeURIComponent(cats.join(','))}&limit=6`);
         };
         shown += matchResp.groups.reduce((s, g) => s + (g.products || []).length, 0);
         showMatchingSetSection(reply.content, matchResp, fetchFn);
@@ -926,6 +926,22 @@ function renderMatchingSetGroups(container, groups) {
   });
 }
 
+/* Names the requested categories that found nothing, so an empty pick is never silent. */
+function noteMissing(container, groups, requested) {
+  const found = new Set(groups.map(group => group.category.toLowerCase()));
+  const missing = requested.map(category => category.toLowerCase()).filter(category => !found.has(category));
+  if (!missing.length) return;
+  const names = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} or ${missing.at(-1)}` : missing[0];
+  const hint = groups.length ? '' : ' Try another type above.';
+  container.prepend(el('p', 'matching-set-empty', `I couldn’t find ${names} to match this piece.${hint}`));
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+
 function showMatchingSetSection(container, response, fetchFn) {
   const section = el('div', 'matching-set-section');
   if (!response.available_categories?.length && !response.groups?.length) {
@@ -933,8 +949,10 @@ function showMatchingSetSection(container, response, fetchFn) {
     return section;
   }
   const selected = new Set((response.available_categories || []).slice(0, 2));
+  let latest = 0;  // only the newest chip click may draw, however the responses arrive
   const groups = el('div', 'matching-set-groups');
   renderMatchingSetGroups(groups, response.groups || []);
+  noteMissing(groups, response.groups || [], [...selected]);
 
   const chipRow = el('div', 'matching-set-chips');
   chipRow.setAttribute('role', 'group');
@@ -949,15 +967,23 @@ function showMatchingSetSection(container, response, fetchFn) {
       if (selected.has(cat)) selected.delete(cat); else selected.add(cat);
       chip.setAttribute('aria-pressed', String(selected.has(cat)));
       chip.classList.toggle('active', selected.has(cat));
-      if (selected.size === 0) { groups.replaceChildren(); return; }
+      const call = ++latest;
+      if (selected.size === 0) {
+        groups.replaceChildren(el('p', 'matching-set-empty', 'Choose a type above to see matching pieces.'));
+        return;
+      }
+      const cats = [...selected];
       const thinking = buildThinking('Finding matching pieces…');
       groups.replaceChildren(thinking);
       try {
-        const updated = await fetchFn([...selected]);
+        const updated = await fetchFn(cats);
+        if (call !== latest) return;
         thinking.remove();
         renderMatchingSetGroups(groups, updated.groups || []);
+        noteMissing(groups, updated.groups || [], cats);
         scrollToBottom();
       } catch {
+        if (call !== latest) return;
         thinking.remove();
         groups.append(el('div', 'assistant-copy', 'Could not load matching pieces. Try again.'));
       }
@@ -1005,7 +1031,7 @@ async function showMatchingSet(product) {
 
     thinking.remove();
     chatContext.focus_id = String(product.product_id);
-    const fetchFn = cats => fetch(`${url}?categories=${encodeURIComponent(cats.join(','))}&limit=6`).then(r => r.json());
+    const fetchFn = cats => fetchJson(`${url}?categories=${encodeURIComponent(cats.join(','))}&limit=6`);
     showMatchingSetSection(reply.content, initial, fetchFn);
 
     if (!initial.groups?.length && !initial.available_categories?.length) {
@@ -1061,7 +1087,7 @@ async function showMatchingSetFromImage(file) {
       const form = new FormData();
       form.append('image', file);
       form.append('categories', cats.join(','));
-      return fetch(`${API_URL}/api/search/matching-set/from-image`, { method: 'POST', body: form }).then(r => r.json());
+      return fetchJson(`${API_URL}/api/search/matching-set/from-image`, { method: 'POST', body: form });
     };
     showMatchingSetSection(reply.content, initial, fetchFn);
 

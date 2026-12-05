@@ -338,6 +338,11 @@ h1, h2, h3, p { margin: 0; }
 .matching-set-groups { display: flex; flex-direction: column; gap: 20px; }
 .matching-set-group {}
 .matching-set-group-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
+.matching-set-empty {
+  margin: 0; padding: 12px 14px; max-width: 64ch;
+  border: 1px dashed var(--line); border-radius: 12px; background: var(--surface);
+  color: var(--muted); font-size: 15px; line-height: 1.5;
+}
 .matching-set-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
 .matching-set-row .product-card { flex: 0 0 220px; scroll-snap-align: start; }
 .image-set-cta { margin-top: 16px; display: flex; justify-content: center; }

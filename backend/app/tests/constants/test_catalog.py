@@ -10,7 +10,7 @@ from app.llm.prompts import load_prompt
 from app.services.image_search_service import _COMPLEMENTS
 
 LOWER = {category.lower() for category in CATEGORIES}
-APP_JS = Path(__file__).resolve().parents[2] / "static" / "app.js"
+PHOTO_JS = Path(__file__).resolve().parents[2] / "static" / "js" / "photo.js"
 
 
 def test_category_list_reads_as_prose():
@@ -39,6 +39,6 @@ def test_store_prompt_names_every_category():
 
 
 def test_frontend_category_list_matches():
-    match = re.search(r"const CATEGORIES = \[([^\]]*)\]", APP_JS.read_text())
+    match = re.search(r"const CATEGORIES = \[([^\]]*)\]", PHOTO_JS.read_text())
     assert match
     assert re.findall(r"'(\w+)'", match.group(1)) == [category.lower() for category in CATEGORIES]

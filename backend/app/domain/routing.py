@@ -7,15 +7,15 @@ pieces it shows, the filters behind them and the piece last opened.
 import re
 from dataclasses import dataclass, field
 
-from app.agents.intent_extraction_agent import extract_rule_intent
 from app.constants import chat_patterns as pat
 from app.constants.faq import FAQ
 from app.constants.intent_patterns import UNAVAILABLE_METALS
 from app.core.config import settings
-from app.schemas.chat import ChatContext
-from app.schemas.query_intent import QueryIntent
-from app.services.catalog_overview import is_catalog_overview_request
-from app.services.small_talk import normalize, small_talk_reply
+from app.domain.catalog_overview import is_catalog_overview_request
+from app.domain.chat_context import ChatContext
+from app.domain.intent_rules import extract_rule_intent
+from app.domain.query_intent import QueryIntent
+from app.domain.small_talk import normalize, small_talk_reply
 
 WHICH_ONE_REPLY = (
     "Which piece do you mean? You can say \"the second one\" or open a piece and ask me about it."

@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.db import ChromaDB, MongoDB
-from app.models.product import Product
-from app.schemas.query_intent import QueryIntent
+from app.domain.product import Product
+from app.domain.query_intent import QueryIntent
 
 logger = logging.getLogger(__name__)
 

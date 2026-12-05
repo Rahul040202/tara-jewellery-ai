@@ -8,7 +8,7 @@ import statistics
 from collections.abc import AsyncIterator
 from typing import Any
 
-from app.agents.intent_extraction_agent import conversation_intent, extract_query_intent
+from app.agents.intent_extraction_agent import extract_query_intent
 from app.agents.sales_agent import (
     stream_general_answer,
     stream_product_answer,
@@ -18,14 +18,15 @@ from app.constants.catalog import category_list
 from app.constants.chat_patterns import SHOPPING_WORDS
 from app.constants.intent_patterns import UNAVAILABLE_METALS
 from app.core.config import settings
-from app.models.product import Product
-from app.schemas.chat import ChatContext
-from app.schemas.query_intent import QueryIntent
-from app.services.catalog_overview import format_inr, overview_reply
-from app.services.chat_router import Route, route
+from app.domain.catalog_overview import format_inr, overview_reply
+from app.domain.chat_context import ChatContext
+from app.domain.intent_rules import conversation_intent
+from app.domain.product import Product
+from app.domain.query_intent import QueryIntent
+from app.domain.routing import Route, route
+from app.domain.small_talk import normalize
 from app.services.image_search_service import _COMPLEMENTS, ImageSearchService
 from app.services.search_service import SearchService
-from app.services.small_talk import normalize
 
 logger = logging.getLogger(__name__)
 

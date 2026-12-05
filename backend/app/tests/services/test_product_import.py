@@ -9,9 +9,9 @@ from openpyxl import Workbook
 
 from app.core.exceptions import InvalidInputError
 from app.db.image_store import ImageStore
+from app.domain.product_validation import normalize_category, prepare_product, validate_product_id
 from app.schemas.product import ProductCreateRequest
 from app.services.product_import import parse_workbook, save_images
-from app.services.product_validation import normalize_category, prepare_product, validate_product_id
 
 
 def workbook(rows) -> bytes:

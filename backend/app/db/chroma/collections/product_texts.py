@@ -6,7 +6,7 @@ from typing import Any
 
 from app.agents.embedding import TextEmbeddingAgent
 from app.db.chroma.base import ChromaCollectionBase
-from app.models.product import Product
+from app.domain.product import Product
 
 
 COLLECTION_NAME = "product_texts"

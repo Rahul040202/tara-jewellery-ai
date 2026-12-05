@@ -5,9 +5,9 @@ from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
 from app.core.config import settings
+from app.domain.catalog_overview import format_inr
 from app.llm import stream_chat
 from app.llm.prompts import load_prompt
-from app.services.catalog_overview import format_inr
 
 _SYSTEM_PROMPT = load_prompt("sales_agent")
 _PRODUCT_QA_PROMPT = load_prompt("product_qa")

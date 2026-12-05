@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.api import deps
 from app.api.endpoints import search as search_endpoint
-from app.models.product import Product
+from app.domain.product import Product
 from app.schemas.product import ImageSearchResponse
 from app.services.image_search_service import ImageSearchService
 

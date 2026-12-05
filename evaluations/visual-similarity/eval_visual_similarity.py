@@ -33,14 +33,14 @@ sys.path.insert(0, str(Path.cwd()))
 from app.agents.embedding import ImageEmbeddingAgent  # noqa: E402
 from app.agents.embedding.image_preprocessing import cached_cut_out, plain_background_mask  # noqa: E402
 from app.core.config import settings  # noqa: E402
-from app.models.product import Product  # noqa: E402
-from app.services.attribute_extraction import (  # noqa: E402
+from app.domain.attributes import (  # noqa: E402
     LOOK_PROMPTS,
     colours_from_cutout,
     from_text,
     look_from_image,
 )
-from app.services.visual_rerank import query_attributes, rerank  # noqa: E402
+from app.domain.product import Product  # noqa: E402
+from app.domain.rerank import query_attributes, rerank  # noqa: E402
 
 K = 10
 CANDIDATES = 60

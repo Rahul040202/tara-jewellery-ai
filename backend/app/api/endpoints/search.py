@@ -3,6 +3,8 @@
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
 from app.api.deps import ImageSearch, Search
+from app.domain.product_validation import normalize_category
+from app.domain.query_intent import QueryIntent
 from app.schemas.product import (
     ImageSearchResponse,
     MatchingSetResponse,
@@ -10,9 +12,7 @@ from app.schemas.product import (
     ProductSearchResponse,
     SimilarProductsResponse,
 )
-from app.schemas.query_intent import QueryIntent
 from app.services.image_search_service import ALL_CATEGORIES
-from app.services.product_validation import normalize_category
 
 router = APIRouter(prefix="/search", tags=["search"])
 

@@ -20,8 +20,8 @@ import numpy as np
 
 from app.agents.embedding.image_preprocessing import cached_cut_out
 from app.db.chroma.collections import ProductImagesCollection
-from app.models.product import Product
-from app.services.attribute_extraction import LOOK_PROMPTS, colours_from_cutout, fill_from_image, from_text
+from app.domain.attributes import LOOK_PROMPTS, colours_from_cutout, fill_from_image, from_text
+from app.domain.product import Product
 
 FIELDS = ("metal_colours", "stone_types", "stone_colours", "look")
 

@@ -5,8 +5,8 @@ from typing import Any
 
 from app.db import ChromaDB, MongoDB
 from app.db.chroma.collections import ProductImagesCollection
-from app.models.product import Product
 from app.db.image_store import ImageStore, image_store
+from app.domain.product import Product
 
 logger = logging.getLogger(__name__)
 

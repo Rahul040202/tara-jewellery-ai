@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from app.schemas.chat import ChatContext
-from app.services.chat_router import route
+from app.domain.chat_context import ChatContext
+from app.domain.routing import route
 
 CASES = json.loads((Path(__file__).parents[1] / "data" / "chat_queries.json").read_text(encoding="utf-8"))
 SHOWN = ["p1", "p2", "p3", "p4", "p5"]

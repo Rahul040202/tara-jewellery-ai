@@ -13,7 +13,7 @@ import pytest_asyncio
 from pymongo.errors import DuplicateKeyError
 
 from app.db.mongo.collections import JewelleryProductsCollection
-from app.models.product import Product
+from app.domain.product import Product
 
 
 PREFIX = "test_product_"

@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from app.db.chroma.collections import ProductImagesCollection
-from app.models.product import Product
+from app.domain.product import Product
 
 
 def jpeg_bytes(colour=(200, 160, 40)) -> bytes:

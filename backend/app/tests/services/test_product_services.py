@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.db.image_store import ImageStore
-from app.models.product import Product
+from app.domain.product import Product
 from app.services.product_service import ProductService
 
 

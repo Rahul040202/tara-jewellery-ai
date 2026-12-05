@@ -11,8 +11,8 @@ from app.agents.embedding import ImageEmbeddingAgent
 from app.agents.embedding.image_preprocessing import cached_cut_out
 from app.core.config import settings
 from app.db.chroma.base import ChromaCollectionBase
-from app.models.product import Product
 from app.db.image_store import ImageStore
+from app.domain.product import Product
 
 logger = logging.getLogger(__name__)
 

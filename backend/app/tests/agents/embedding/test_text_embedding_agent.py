@@ -4,7 +4,7 @@ import pytest
 import pytest_asyncio
 
 from app.agents.embedding import TextEmbeddingAgent
-from app.models.product import Product
+from app.domain.product import Product
 
 
 class FakeVector(list):

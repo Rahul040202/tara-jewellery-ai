@@ -7,8 +7,8 @@ from openpyxl import load_workbook
 
 from app.core.exceptions import InvalidInputError
 from app.db.image_store import ImageStore
+from app.domain.product_validation import normalize_category, validate_product_id
 from app.schemas.product import ProductCreateRequest
-from app.services.product_validation import normalize_category, validate_product_id
 
 # Workbook cells holding comma-separated lists
 _LIST_FIELDS = ("gemstones", "styles", "occasion")

@@ -3,8 +3,8 @@
 import logging
 
 from app.agents.intent_extraction_agent import extract_query_intent
-from app.models.product import Product
-from app.schemas.query_intent import QueryIntent
+from app.domain.product import Product
+from app.domain.query_intent import QueryIntent
 from app.services.search_service import SearchService
 
 logger = logging.getLogger(__name__)

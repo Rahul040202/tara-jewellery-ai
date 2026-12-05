@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.product import Product
+from app.domain.product import Product
 
 
 class ProductSchema(BaseModel):

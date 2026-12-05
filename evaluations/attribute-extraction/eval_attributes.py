@@ -22,8 +22,8 @@ sys.path.insert(0, str(Path.cwd()))
 
 from app.agents.embedding.image_preprocessing import cached_cut_out, plain_background_mask  # noqa: E402
 from app.db.chroma.collections import ProductImagesCollection  # noqa: E402
-from app.models.product import Product  # noqa: E402
-from app.services.attribute_extraction import LOOK_PROMPTS, colours_from_cutout, from_text  # noqa: E402
+from app.domain.attributes import LOOK_PROMPTS, colours_from_cutout, from_text  # noqa: E402
+from app.domain.product import Product  # noqa: E402
 
 THRESHOLDS = (0.5, 0.6, 0.7, 0.8, 0.9)
 

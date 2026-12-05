@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.models.product import Product
-from app.schemas.query_intent import QueryIntent
+from app.domain.product import Product
+from app.domain.query_intent import QueryIntent
 from app.services.search_service import SearchService
 
 

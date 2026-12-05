@@ -1,5 +1,5 @@
-from app.models.product import Product
-from app.services.visual_rerank import agreement, query_attributes, rerank
+from app.domain.product import Product
+from app.domain.rerank import agreement, query_attributes, rerank
 
 
 def piece(product_id, **values) -> Product:

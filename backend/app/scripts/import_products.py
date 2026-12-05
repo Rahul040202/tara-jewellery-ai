@@ -9,7 +9,7 @@ from pathlib import Path
 from app.core.config import settings
 from app.db.chroma.collections import ProductImagesCollection, ProductTextsCollection
 from app.db.mongo.collections import JewelleryProductsCollection
-from app.models.product import Product
+from app.domain.product import Product
 
 
 async def import_to_mongo(json_path: Path) -> None:

@@ -14,7 +14,7 @@ from app.constants.catalog_overview import (
     PRICE_FROM,
     TRAIL,
 )
-from app.services.small_talk import normalize
+from app.domain.small_talk import normalize
 
 _OVERVIEW = re.compile(rf"^{LEAD}(?:{CORE}){TRAIL}$")
 

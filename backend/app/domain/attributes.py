@@ -7,7 +7,7 @@ from PIL import Image
 
 from app.agents.embedding.image_preprocessing import Cutout
 from app.constants.catalog import STONE_PATTERNS
-from app.models.product import Product
+from app.domain.product import Product
 
 _TONE = r"(?:yellow|rose|pink|white)"
 _METAL = re.compile(rf"\b((?:{_TONE}[\s,/&-]*(?:and\s+)?)+)gold\b")

@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.agents import intent_extraction_agent
-from app.schemas.query_intent import QueryIntent
+from app.domain.query_intent import QueryIntent
 
 
 @pytest.mark.asyncio

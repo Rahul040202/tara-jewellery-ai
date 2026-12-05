@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.db.chroma.collections import ProductTextsCollection
-from app.models.product import Product
+from app.domain.product import Product
 
 
 @pytest.fixture

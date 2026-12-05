@@ -6,11 +6,11 @@ from app.agents.embedding.image_preprocessing import cut_out, pieces
 from app.core.config import settings
 from app.db import MongoDB
 from app.db.chroma.collections import ProductImagesCollection
-from app.models.product import Product
+from app.domain.attributes import LOOK_PROMPTS, colours_from_cutout, look_from_image
+from app.domain.product import Product
+from app.domain.rerank import query_attributes, rerank
 from app.schemas.product import ImageMatch, ImageMatchGroup, ImageSearchResponse, MatchingSetGroup, MatchingSetResponse, SimilarProductsResponse
-from app.services.attribute_extraction import LOOK_PROMPTS, colours_from_cutout, look_from_image
 from app.services.product_service import ProductService
-from app.services.visual_rerank import query_attributes, rerank
 
 ALL_CATEGORIES = "all"
 MAX_GROUPS = 2

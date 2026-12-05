@@ -11,7 +11,7 @@ from pymongo import UpdateOne
 from pymongo.errors import OperationFailure
 
 from app.db.mongo.base import MongoCollectionBase
-from app.models.product import Product
+from app.domain.product import Product
 
 
 COLLECTION_NAME = "jewellery_products"

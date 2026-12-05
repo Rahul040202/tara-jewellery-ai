@@ -1,7 +1,7 @@
 """Re-rank visual matches so metal colour, stone colour and look agree with the query."""
 
 from app.core.config import settings
-from app.models.product import Product
+from app.domain.product import Product
 
 # Rubies photograph pink, so these count as the same colour
 _SAME_COLOUR = {"pink": "red"}

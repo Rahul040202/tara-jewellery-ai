@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 
-from app.models.product import Product
+from app.domain.product import Product
 from app.schemas.product import MatchingSetResponse
 from app.services.image_search_service import ImageSearchService, _COMPLEMENTS
 
@@ -102,8 +102,8 @@ async def test_matching_set_no_embedding_returns_empty_groups(service):
 # ---------------------------------------------------------------------------
 
 def test_matching_set_chat_route_with_focus():
-    from app.schemas.chat import ChatContext
-    from app.services.chat_router import route
+    from app.domain.chat_context import ChatContext
+    from app.domain.routing import route
 
     ctx = ChatContext(shown_ids=["p1", "p2"], focus_id="p1")
     decision = route("what goes with this", ctx)
@@ -112,16 +112,16 @@ def test_matching_set_chat_route_with_focus():
 
 
 def test_matching_set_chat_route_no_focus_no_shown():
-    from app.schemas.chat import ChatContext
-    from app.services.chat_router import route
+    from app.domain.chat_context import ChatContext
+    from app.domain.routing import route
 
     decision = route("what goes with this", ChatContext())
     assert decision.kind != "matching_set"
 
 
 def test_matching_set_chat_route_complete_the_set():
-    from app.schemas.chat import ChatContext
-    from app.services.chat_router import route
+    from app.domain.chat_context import ChatContext
+    from app.domain.routing import route
 
     ctx = ChatContext(shown_ids=["p1"], focus_id="p1")
     decision = route("complete the set", ctx)
@@ -129,8 +129,8 @@ def test_matching_set_chat_route_complete_the_set():
 
 
 def test_matching_set_chat_route_no_reference_falls_through():
-    from app.schemas.chat import ChatContext
-    from app.services.chat_router import route
+    from app.domain.chat_context import ChatContext
+    from app.domain.routing import route
 
     # Two shown pieces and no focus — ambiguous; router cannot pick one
     ctx = ChatContext(shown_ids=["p1", "p2"])

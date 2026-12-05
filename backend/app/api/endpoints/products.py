@@ -8,7 +8,8 @@ from pymongo.errors import DuplicateKeyError
 from app.api.deps import Products
 from app.core.exceptions import InvalidInputError
 from app.db.image_store import image_store
-from app.models.product import Product
+from app.domain.product import Product
+from app.domain.product_validation import prepare_product
 from app.schemas.product import (
     ProductCreateRequest,
     ProductCreateResponse,
@@ -24,7 +25,6 @@ from app.schemas.product import (
     ProductUpdateResponse,
 )
 from app.services.product_import import parse_workbook, save_images
-from app.services.product_validation import prepare_product
 
 router = APIRouter(prefix="/products", tags=["products"])
 

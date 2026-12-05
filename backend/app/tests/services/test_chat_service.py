@@ -4,14 +4,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app.domain.chat_context import ChatContext
+from app.domain.product import Product
+from app.domain.query_intent import QueryIntent
+from app.domain.small_talk import small_talk_reply
 from app.llm.ollama_client import _ThinkStreamFilter, strip_thinking
-from app.models.product import Product
-from app.schemas.chat import ChatContext
 from app.schemas.product import ImageMatch, SimilarProductsResponse
-from app.schemas.query_intent import QueryIntent
 from app.services import chat_service as chat_module
 from app.services.search_service import SearchResult
-from app.services.small_talk import small_talk_reply
 
 
 @pytest.mark.parametrize(
@@ -472,7 +472,7 @@ async def test_catalog_overview_lists_categories_and_asks_follow_up(monkeypatch)
      "what's in your collection", "what kind of jewellery do you have", "hi, show me your catalogue"],
 )
 def test_overview_requests_are_detected(message):
-    from app.services.catalog_overview import is_catalog_overview_request
+    from app.domain.catalog_overview import is_catalog_overview_request
     assert is_catalog_overview_request(message)
 
 
@@ -481,5 +481,5 @@ def test_overview_requests_are_detected(message):
     ["what do you have for a wedding", "what else do you have", "show me gold bangles", "do you have rings"],
 )
 def test_specific_requests_are_not_overview(message):
-    from app.services.catalog_overview import is_catalog_overview_request
+    from app.domain.catalog_overview import is_catalog_overview_request
     assert not is_catalog_overview_request(message)

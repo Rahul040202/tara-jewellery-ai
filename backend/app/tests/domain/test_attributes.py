@@ -3,8 +3,7 @@ import pytest
 from PIL import Image
 
 from app.agents.embedding.image_preprocessing import plain_background_mask
-from app.models.product import Product
-from app.services.attribute_extraction import (
+from app.domain.attributes import (
     colours_from_pixels,
     fill_from_image,
     from_text,
@@ -12,6 +11,7 @@ from app.services.attribute_extraction import (
     metal_colours_from_text,
     stones_from_text,
 )
+from app.domain.product import Product
 
 
 def product(**values) -> Product:

@@ -23,8 +23,8 @@ from app.schemas.chat import ChatContext
 from app.schemas.query_intent import QueryIntent
 from app.services.catalog_overview import format_inr, overview_reply
 from app.services.chat_router import Route, route
-from app.services.image_search_service import image_search_service
-from app.services.search_service import search_service
+from app.services.image_search_service import _COMPLEMENTS, ImageSearchService
+from app.services.search_service import SearchService
 from app.services.small_talk import normalize
 
 logger = logging.getLogger(__name__)
@@ -127,6 +127,10 @@ def _middle(values: list[float | None]) -> float | None:
 
 
 class ChatService:
+    def __init__(self, search: SearchService, image_search: ImageSearchService) -> None:
+        self.search = search
+        self.image_search = image_search
+
     async def respond(
         self,
         message: str,
@@ -150,14 +154,14 @@ class ChatService:
 
     async def _overview(self, message: str, decision: Route, history: list[str], context: ChatContext | None):
         yield {"type": "status", "message": "Finding matching products"}
-        overview = await search_service.catalog_overview()
+        overview = await self.search.catalog_overview()
         samples = [product for group in overview for product in group["samples"]]
         yield _recommendations(samples)
         yield _token(overview_reply(overview))
 
     async def _ask(self, message: str, decision: Route, history: list[str], context: ChatContext | None):
         """A general question, unless it names a product."""
-        if await search_service.find_named_products(message):
+        if await self.search.find_named_products(message):
             async for event in self._search(message, decision, history, context):
                 yield event
             return
@@ -186,16 +190,16 @@ class ChatService:
         yield {"type": "status", "message": "Finding matching products"}
         intent = await self._intent(message, decision, history, context)
         embedding, named = await asyncio.gather(
-            search_service.embed_query(message), search_service.find_named_products(message)
+            self.search.embed_query(message), self.search.find_named_products(message)
         )
         filtered = intent.has_filters() or bool(intent.sort)
         if not named and not filtered and not _SHOPPING_WORDS.search(normalize(message)):
-            distance = await search_service.best_distance(embedding)
+            distance = await self.search.best_distance(embedding)
             if distance is not None and distance > settings.chat_relevance_max_distance:
                 yield _token(NOT_FOUND_REPLY)
                 return
 
-        result = await search_service.search(
+        result = await self.search.search(
             message, limit=_RESULTS, intent=intent if filtered else None, embedding=embedding, named_products=named
         )
         filters = {} if named else intent.as_filters()
@@ -227,7 +231,7 @@ class ChatService:
         intent = QueryIntent.from_filters(context.filters)
         query = context.query or (history[-1] if history else message)
         yield {"type": "status", "message": "Finding more pieces"}
-        result = await search_service.search(
+        result = await self.search.search(
             query,
             limit=_RESULTS,
             intent=intent if intent.has_filters() or intent.sort else None,
@@ -245,7 +249,7 @@ class ChatService:
         context = context or ChatContext()
         yield {"type": "status", "message": "Finding matching products"}
         intent = decision.intent.merged_with(QueryIntent.from_filters(context.filters))
-        shown = await search_service.get_products(context.shown_ids)
+        shown = await self.search.get_products(context.shown_ids)
         price = _middle([product.price for product in shown])
         weight = _middle([product.weight_grams for product in shown])
         update: dict[str, Any] = {}
@@ -259,7 +263,7 @@ class ChatService:
             update = {"min_weight": round(weight * (1 + _REFINE_STEP), 2), "max_weight": None}
         intent = intent.model_copy(update=update)
         query = context.query or message
-        result = await search_service.search(query, limit=_RESULTS, intent=intent if intent.has_filters() else None)
+        result = await self.search.search(query, limit=_RESULTS, intent=intent if intent.has_filters() else None)
         yield _recommendations(result.products, filters=intent.as_filters(), query=query)
         label = _REFINE_LABELS.get(decision.refine or "", "different")
         notes = [f"The customer asked for {label} pieces than the ones shown before; these are."]
@@ -277,7 +281,7 @@ class ChatService:
     # ---------- Questions about pieces shown ----------
 
     async def _detail(self, message: str, decision: Route, history: list[str], context: ChatContext | None):
-        products = await search_service.get_products(decision.product_ids[:1])
+        products = await self.search.get_products(decision.product_ids[:1])
         if not products:
             yield _token(PIECE_GONE_REPLY)
             return
@@ -291,7 +295,7 @@ class ChatService:
             yield event
 
     async def _compare(self, message: str, decision: Route, history: list[str], context: ChatContext | None):
-        products = await search_service.get_products(decision.product_ids)
+        products = await self.search.get_products(decision.product_ids)
         if len(products) < 2:
             yield _token("I need two pieces to compare. Try \"compare the first and the third\".")
             return
@@ -304,7 +308,7 @@ class ChatService:
         """Pieces that look like a shown one, by image."""
         product_id = decision.product_ids[0]
         yield {"type": "status", "message": "Finding pieces with the same look"}
-        found = await image_search_service.similar(product_id, limit=_RESULTS)
+        found = await self.image_search.similar(product_id, limit=_RESULTS)
         if found is None:
             yield _token(PIECE_GONE_REPLY)
             return
@@ -313,7 +317,7 @@ class ChatService:
             yield _token("I couldn't find other pieces that look like that one.")
             return
         yield _recommendations(found.products, mode="similar")
-        names = await search_service.get_products([product_id])
+        names = await self.search.get_products([product_id])
         name = (names[0].name or "that piece").strip() if names else "that piece"
         yield _token(f"Here are pieces that look like **{name}**: a similar shape, gold colour and stones.")
 
@@ -321,17 +325,16 @@ class ChatService:
         """Pieces from complementary categories that complete the look of a shown product."""
         product_id = decision.product_ids[0]
         yield {"type": "status", "message": "Finding pieces to complete the set"}
-        names = await search_service.get_products([product_id])
+        names = await self.search.get_products([product_id])
         product = names[0] if names else None
         if product is None:
             yield _token(PIECE_GONE_REPLY)
             return
         # Pre-select the first two available complement categories
-        from app.services.image_search_service import _COMPLEMENTS
         anchor_cat = (product.category or "").strip().lower()
         available = _COMPLEMENTS.get(anchor_cat, [])
         default_cats = available[:2]
-        found = await image_search_service.matching_set(product_id, categories=default_cats, limit=6)
+        found = await self.image_search.matching_set(product_id, categories=default_cats, limit=6)
         if found is None:
             yield _token(PIECE_GONE_REPLY)
             return
@@ -347,5 +350,3 @@ class ChatService:
         cats = " and ".join(g.category.lower() for g in found.groups)
         yield _token(f"Here are {cats} that go well with **{name}** — same metal colour and style.")
 
-
-chat_service = ChatService()

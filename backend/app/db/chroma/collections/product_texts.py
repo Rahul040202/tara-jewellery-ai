@@ -21,6 +21,10 @@ class ProductTextsCollection(ChromaCollectionBase):
         super().__init__()
         self.embedding_agent = embedding_agent or TextEmbeddingAgent()
 
+    async def ensure_ready(self) -> None:
+        """Create the collection if it is missing."""
+        await self._get_collection(COLLECTION_NAME)
+
     async def add_product(self, product: Product) -> bool:
         ids, embeddings, documents, metadatas = await self._prepare_products([product])
         await self._add(COLLECTION_NAME, ids, embeddings, documents, metadatas)

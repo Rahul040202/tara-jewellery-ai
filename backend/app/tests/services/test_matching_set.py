@@ -20,9 +20,7 @@ def _product(product_id: str, category: str, **attrs) -> Product:
 
 @pytest.fixture
 def service():
-    svc = ImageSearchService()
-    svc.images = AsyncMock()
-    svc.mongo = AsyncMock()
+    svc = ImageSearchService(mongo=AsyncMock(), images=AsyncMock())
     svc.images.get_embeddings.return_value = (["nk-1"], np.array([[0.1, 0.2]]), {})
     svc.images.search_by_embedding.return_value = [
         ("er-1", 0.92), ("er-2", 0.85), ("bng-1", 0.80),

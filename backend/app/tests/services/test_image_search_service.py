@@ -8,6 +8,7 @@ from PIL import Image
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api import deps
 from app.api.endpoints import search as search_endpoint
 from app.models.product import Product
 from app.schemas.product import ImageSearchResponse
@@ -16,9 +17,7 @@ from app.services.image_search_service import ImageSearchService
 
 @pytest.fixture
 def service():
-    instance = ImageSearchService()
-    instance.images = AsyncMock()
-    instance.mongo = AsyncMock()
+    instance = ImageSearchService(mongo=AsyncMock(), images=AsyncMock())
     agent = instance.images.embedding_agent = MagicMock()
     agent.load_image.return_value = Image.new("RGB", (40, 40), "white")
     agent.create_embeddings_from_images = AsyncMock(side_effect=lambda images: [[0.1, 0.2]] * len(images))
@@ -146,9 +145,9 @@ async def test_similar_unknown_product_is_none(service):
 def client(monkeypatch):
     fake = AsyncMock()
     fake.search.return_value = ImageSearchResponse(is_jewellery=True, products=[])
-    monkeypatch.setattr(search_endpoint, "image_search_service", fake)
     app = FastAPI()
     app.include_router(search_endpoint.router)
+    app.dependency_overrides[deps._image_search] = lambda: fake
     return TestClient(app), fake
 
 

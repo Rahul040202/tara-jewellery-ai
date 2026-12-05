@@ -37,6 +37,10 @@ class ProductImagesCollection(ChromaCollectionBase):
         self.image_files = ImageStore(image_root)
         self.cutout_cache = Path(cutout_cache) if cutout_cache else None
 
+    async def ensure_ready(self) -> None:
+        """Create the collection if it is missing."""
+        await self._get_collection(COLLECTION_NAME)
+
     def image_path(self, product: Product) -> Path:
         return self.image_files.path(product.category, product.product_id)
 

@@ -5,11 +5,13 @@ import logging
 from app.agents.intent_extraction_agent import extract_query_intent
 from app.models.product import Product
 from app.schemas.query_intent import QueryIntent
-from app.services.search_service import search_products
+from app.services.search_service import SearchService
 
 logger = logging.getLogger(__name__)
 
+
 async def recommend_products(
+    search: SearchService,
     query: str,
     limit: int = 10,
     *,
@@ -22,4 +24,4 @@ async def recommend_products(
         except Exception:
             # Recommendations can still use semantic search if intent extraction fails.
             logger.exception("Intent extraction failed; falling back to semantic search")
-    return await search_products(query, limit=limit, intent=intent)
+    return (await search.search(query, limit=limit, intent=intent)).products

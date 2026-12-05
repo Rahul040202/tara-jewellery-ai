@@ -106,8 +106,12 @@ def test_save_images_rejects_a_non_zip(tmp_path):
 
 
 def test_invalid_input_becomes_422():
+    from unittest.mock import AsyncMock
+
+    from app.api import deps
     from app.main import app
 
+    app.dependency_overrides[deps._products] = lambda: AsyncMock()
     client = TestClient(app)
     response = client.post(
         "/api/products/add",
@@ -115,5 +119,6 @@ def test_invalid_input_becomes_422():
         files={"image": ("ring.jpg", b"x", "image/jpeg")},
     )
 
+    app.dependency_overrides.clear()
     assert response.status_code == 422
     assert "product_id may contain only" in response.json()["detail"]

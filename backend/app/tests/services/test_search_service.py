@@ -1,10 +1,10 @@
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from app.models.product import Product
 from app.schemas.query_intent import QueryIntent
-from app.services.search_service import search_products
+from app.services.search_service import SearchService
 
 
 def _clients(chroma_ids, named=None):
@@ -20,11 +20,8 @@ def _clients(chroma_ids, named=None):
     return chroma, mongo
 
 
-def _patched(chroma, mongo):
-    return (
-        patch("app.services.search_service.ChromaDB", return_value=chroma),
-        patch("app.services.search_service.MongoDB", return_value=mongo),
-    )
+async def search_products(chroma, mongo, query, **kwargs):
+    return (await SearchService(mongo, chroma).search(query, **kwargs)).products
 
 
 @pytest.mark.asyncio
@@ -39,27 +36,22 @@ def _patched(chroma, mongo):
 )
 async def test_search_products_passes_flat_ids_to_mongo(chroma_ids, expected_ids):
     chroma, mongo = _clients(chroma_ids)
-    chroma_patch, mongo_patch = _patched(chroma, mongo)
 
-    with chroma_patch, mongo_patch:
-        result = await search_products("gold bangle")
+    result = await search_products(chroma, mongo, "gold bangle")
 
     assert [product.product_id for product in result] == expected_ids
     mongo.get_products_by_ids.assert_awaited_once_with(expected_ids)
-    mongo.close.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_named_product_comes_first_with_same_category_neighbours():
     named = Product(product_id="bracelet-1", name="Delicate Charms Bracelet", category="Bracelets")
     chroma, mongo = _clients([["bracelet-1", "bracelet-2"]], named=[named])
-    chroma_patch, mongo_patch = _patched(chroma, mongo)
     intent = QueryIntent(category="Bracelets", styles=["Delicate"])
 
-    with chroma_patch, mongo_patch:
-        result = await search_products(
-            "Tell me more about the Delicate Charms Bracelet", intent=intent
-        )
+    result = await search_products(
+        chroma, mongo, "Tell me more about the Delicate Charms Bracelet", intent=intent
+    )
 
     assert [product.product_id for product in result] == ["bracelet-1", "bracelet-2"]
     # Inferred filters (styles "Delicate") are ignored; only the category is kept.
@@ -80,11 +72,9 @@ async def test_soft_filters_are_relaxed_when_nothing_matches():
         return filtered_ids
 
     chroma.search_by_embedding.side_effect = search
-    chroma_patch, mongo_patch = _patched(chroma, mongo)
     intent = QueryIntent(category="Bracelets", styles=["Delicate"])
 
-    with chroma_patch, mongo_patch:
-        result = await search_products("delicate bracelet", intent=intent)
+    result = await search_products(chroma, mongo, "delicate bracelet", intent=intent)
 
     assert [product.product_id for product in result] == ["bracelet-9"]
 
@@ -92,10 +82,8 @@ async def test_soft_filters_are_relaxed_when_nothing_matches():
 @pytest.mark.asyncio
 async def test_precomputed_embedding_and_names_are_reused():
     chroma, mongo = _clients([["ring-1"]])
-    chroma_patch, mongo_patch = _patched(chroma, mongo)
 
-    with chroma_patch, mongo_patch:
-        await search_products("rings", embedding=[0.5], named_products=[])
+    await search_products(chroma, mongo, "rings", embedding=[0.5], named_products=[])
 
     chroma.embedding_agent.create_embeddings_from_text.assert_not_awaited()
     mongo.find_products_named_in.assert_not_awaited()

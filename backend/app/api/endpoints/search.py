@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
+from app.api.deps import ImageSearch, Search
 from app.schemas.product import (
     ImageSearchResponse,
     MatchingSetResponse,
@@ -10,9 +11,8 @@ from app.schemas.product import (
     SimilarProductsResponse,
 )
 from app.schemas.query_intent import QueryIntent
-from app.services.image_search_service import ALL_CATEGORIES, image_search_service
+from app.services.image_search_service import ALL_CATEGORIES
 from app.services.product_validation import normalize_category
-from app.services.search_service import search_service
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -26,6 +26,7 @@ def is_image_upload(image: UploadFile) -> bool:
 
 @router.post("/image", response_model=ImageSearchResponse, summary="Search by image", description="Upload a jewellery photo and get visually similar catalog products.")
 async def search_by_image(
+    finder: ImageSearch,
     image: UploadFile = File(..., description="Photo (JPEG, PNG, WebP, HEIC…), up to 8 MB"),
     limit: int = Form(default=12, ge=1, le=50),
     category: str | None = Form(
@@ -44,7 +45,7 @@ async def search_by_image(
         category = ALL_CATEGORIES
 
     try:
-        return await image_search_service.search(contents, limit=limit, category=category)
+        return await finder.search(contents, limit=limit, category=category)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Could not read the uploaded image") from exc
 
@@ -55,8 +56,8 @@ async def search_by_image(
     summary="Similar pieces",
     description="Catalog pieces that look like this one, in the same category.",
 )
-async def similar_products(product_id: str, limit: int = Query(default=12, ge=1, le=50)):
-    result = await image_search_service.similar(product_id, limit=limit)
+async def similar_products(finder: ImageSearch, product_id: str, limit: int = Query(default=12, ge=1, le=50)):
+    result = await finder.similar(product_id, limit=limit)
     if result is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return result
@@ -73,12 +74,13 @@ async def similar_products(product_id: str, limit: int = Query(default=12, ge=1,
     ),
 )
 async def matching_set(
+    finder: ImageSearch,
     product_id: str,
     categories: str = Query(default="", description="Comma-separated categories to load, e.g. Earrings,Bangles"),
     limit: int = Query(default=6, ge=1, le=20),
 ):
     cats = [c.strip() for c in categories.split(",") if c.strip()] if categories else []
-    result = await image_search_service.matching_set(product_id, categories=cats, limit=limit)
+    result = await finder.matching_set(product_id, categories=cats, limit=limit)
     if result is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return result
@@ -94,6 +96,7 @@ async def matching_set(
     ),
 )
 async def matching_set_from_image(
+    finder: ImageSearch,
     image: UploadFile = File(..., description="Photo (JPEG, PNG, WebP, HEIC…), up to 8 MB"),
     categories: str = Form(default="", description="Comma-separated categories to load"),
     limit: int = Form(default=6, ge=1, le=20),
@@ -104,7 +107,7 @@ async def matching_set_from_image(
     if len(contents) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="image must be 8 MB or smaller")
     cats = [c.strip() for c in categories.split(",") if c.strip()] if categories else []
-    return await image_search_service.matching_set_from_image(contents, categories=cats, limit=limit)
+    return await finder.matching_set_from_image(contents, categories=cats, limit=limit)
 
 
 @router.post(
@@ -113,9 +116,9 @@ async def matching_set_from_image(
     summary="More results",
     description="The next pieces for a chat search, skipping the ones already shown.",
 )
-async def more_products(request: ProductSearchRequest):
+async def more_products(search: Search, request: ProductSearchRequest):
     intent = QueryIntent.from_filters(request.filters)
-    result = await search_service.search(
+    result = await search.search(
         request.query,
         limit=request.limit,
         intent=intent if intent.has_filters() or intent.sort else None,

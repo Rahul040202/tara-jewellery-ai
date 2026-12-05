@@ -81,17 +81,25 @@ def test_grounding_does_not_treat_earrings_as_rings():
     assert QueryIntent(category="Rings").grounded_in("diamond earrings").category is None
 
 
+# Fakes for the services a test sets; the rest default to empty mocks
+_services: dict = {}
+
+
+@pytest.fixture(autouse=True)
+def _fresh_services():
+    _services.clear()
+
+
 async def _collect(message, history=None, context=None):
-    return [
-        event async for event in chat_module.chat_service.respond(message, history=history, context=context)
-    ]
+    chat = chat_module.ChatService(_services.get("search", AsyncMock()), _services.get("images", AsyncMock()))
+    return [event async for event in chat.respond(message, history=history, context=context)]
 
 
 @pytest.mark.asyncio
 async def test_greeting_skips_llm_and_search(monkeypatch):
     extract = AsyncMock()
     monkeypatch.setattr(chat_module, "extract_query_intent", extract)
-    monkeypatch.setattr(chat_module, "search_service", AsyncMock())
+    _services["search"] = AsyncMock()
 
     events = await _collect("Hello!")
 
@@ -120,7 +128,7 @@ def _reply(text="Here are some.", check=None):
 async def test_named_product_ignores_filters(monkeypatch):
     named = Product(product_id="b-1", name="Delicate Charms Bracelet")
     search = _search_mock([named], named=[named])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     def check(named_count, **_):
         assert named_count == 1
@@ -139,7 +147,7 @@ async def test_named_product_ignores_filters(monkeypatch):
 @pytest.mark.asyncio
 async def test_follow_up_keeps_category_from_history(monkeypatch):
     search = _search_mock([Product(product_id="bangle-1", category="Bangles")])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     def check(history, **_):
         assert history == ["show me gold bangles under 2 lakh"]
@@ -158,7 +166,7 @@ async def test_follow_up_keeps_category_from_history(monkeypatch):
 @pytest.mark.asyncio
 async def test_new_category_overrides_history(monkeypatch):
     search = _search_mock([])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     monkeypatch.setattr(chat_module, "stream_recommendation_reply", _reply("Sure."))
 
     await _collect("now show me earrings", ["gold bangles for women"])
@@ -170,7 +178,7 @@ async def test_new_category_overrides_history(monkeypatch):
 @pytest.mark.asyncio
 async def test_context_filters_win_over_history(monkeypatch):
     search = _search_mock([])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     monkeypatch.setattr(chat_module, "stream_recommendation_reply", _reply())
     context = ChatContext(filters={"category": "Rings", "max_price": 30000, "unknown": 1})
 
@@ -183,7 +191,7 @@ async def test_context_filters_win_over_history(monkeypatch):
 @pytest.mark.asyncio
 async def test_exclusion_and_any_budget_change_earlier_filters(monkeypatch):
     search = _search_mock([])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     monkeypatch.setattr(chat_module, "stream_recommendation_reply", _reply())
     context = ChatContext(filters={"category": "Earrings", "gemstones": ["Diamond"], "max_price": 20000})
 
@@ -195,7 +203,7 @@ async def test_exclusion_and_any_budget_change_earlier_filters(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_product_cards_are_sent_before_the_reply_text(monkeypatch):
-    monkeypatch.setattr(chat_module, "search_service", _search_mock([Product(product_id="r-1")]))
+    _services["search"] = _search_mock([Product(product_id="r-1")])
 
     async def reply(message, products, **_):
         yield "First"
@@ -212,7 +220,7 @@ async def test_product_cards_are_sent_before_the_reply_text(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_failed_reply_falls_back_to_plain_text(monkeypatch):
-    monkeypatch.setattr(chat_module, "search_service", _search_mock([Product(product_id="r-1")]))
+    _services["search"] = _search_mock([Product(product_id="r-1")])
 
     async def reply(message, products, **_):
         raise ConnectionError("ollama is down")
@@ -230,7 +238,7 @@ async def test_failed_reply_falls_back_to_plain_text(monkeypatch):
 async def test_relaxed_filters_are_noted_for_the_reply(monkeypatch):
     search = _search_mock([])
     search.search.return_value = SearchResult([Product(product_id="e-1")], relaxed=["stone"])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     seen = {}
     monkeypatch.setattr(chat_module, "stream_recommendation_reply", _reply(check=lambda notes, **_: seen.update(notes=notes)))
 
@@ -243,7 +251,7 @@ async def test_relaxed_filters_are_noted_for_the_reply(monkeypatch):
 async def test_off_catalog_query_gets_no_cards(monkeypatch):
     search = _search_mock([Product(product_id="r-1")])
     search.best_distance.return_value = 0.95
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     events = await _collect("asdf qwerty")
 
@@ -255,7 +263,7 @@ async def test_off_catalog_query_gets_no_cards(monkeypatch):
 @pytest.mark.asyncio
 async def test_unavailable_metal_shows_white_gold_with_a_note(monkeypatch):
     search = _search_mock([Product(product_id="e-1")])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     monkeypatch.setattr(chat_module, "stream_recommendation_reply", _reply())
 
     events = await _collect("silver earrings")
@@ -268,7 +276,7 @@ async def test_unavailable_metal_shows_white_gold_with_a_note(monkeypatch):
 @pytest.mark.asyncio
 async def test_unavailable_piece_alone_is_answered_without_search(monkeypatch):
     search = _search_mock([])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     events = await _collect("do you have anklets?")
 
@@ -279,7 +287,7 @@ async def test_unavailable_piece_alone_is_answered_without_search(monkeypatch):
 @pytest.mark.asyncio
 async def test_policy_question_is_deferred_without_cards(monkeypatch):
     search = _search_mock([])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     events = await _collect("What is your return policy?")
 
@@ -291,7 +299,7 @@ async def test_policy_question_is_deferred_without_cards(monkeypatch):
 @pytest.mark.asyncio
 async def test_show_more_skips_pieces_already_shown(monkeypatch):
     search = _search_mock([Product(product_id="r-3")])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     context = ChatContext(shown_ids=["r-1", "r-2"], filters={"category": "Rings"}, query="gold rings")
 
     events = await _collect("show me more", context=context)
@@ -306,7 +314,7 @@ async def test_show_more_skips_pieces_already_shown(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_show_more_says_when_nothing_is_left(monkeypatch):
-    monkeypatch.setattr(chat_module, "search_service", _search_mock([]))
+    _services["search"] = _search_mock([])
     context = ChatContext(shown_ids=["r-1"], query="gold rings")
 
     events = await _collect("more", context=context)
@@ -320,7 +328,7 @@ async def test_spec_question_about_a_shown_piece_is_answered_from_the_record(mon
                     metal_colours=["rose"])
     search = _search_mock([])
     search.get_products.return_value = [piece]
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     context = ChatContext(shown_ids=["r-1", "r-2"])
 
     events = await _collect("how much does the second one weigh and is it 18k?", context=context)
@@ -335,7 +343,7 @@ async def test_question_about_it_uses_the_piece_last_opened(monkeypatch):
     piece = Product(product_id="r-9", name="Zen Ring", price=45210)
     search = _search_mock([])
     search.get_products.return_value = [piece]
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     events = await _collect("what's the price of this one?", context=ChatContext(shown_ids=["r-1", "r-2"], focus_id="r-9"))
 
@@ -347,7 +355,7 @@ async def test_compare_falls_back_to_facts_when_the_model_fails(monkeypatch):
     pieces = [Product(product_id="a", name="A", price=1000), Product(product_id="b", name="B", price=2000)]
     search = _search_mock([])
     search.get_products.return_value = pieces
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     async def broken(message, products):
         raise TimeoutError
@@ -367,7 +375,7 @@ async def test_cheaper_lowers_the_budget_below_what_was_shown(monkeypatch):
     shown = [Product(product_id=str(i), price=price) for i, price in enumerate((40000, 50000, 60000))]
     search = _search_mock([Product(product_id="x", price=30000)])
     search.get_products.return_value = shown
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     monkeypatch.setattr(chat_module, "stream_recommendation_reply", _reply())
     context = ChatContext(shown_ids=["0", "1", "2"], filters={"category": "Rings", "min_price": 30000}, query="rings")
 
@@ -383,12 +391,12 @@ async def test_cheaper_lowers_the_budget_below_what_was_shown(monkeypatch):
 async def test_similar_to_a_shown_piece_uses_image_search(monkeypatch):
     search = _search_mock([])
     search.get_products.return_value = [Product(product_id="n-2", name="Zen Necklace")]
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     images = AsyncMock()
     images.similar.return_value = SimilarProductsResponse(
         product_id="n-2", products=[ImageMatch(product_id="n-7", similarity=0.9)]
     )
-    monkeypatch.setattr(chat_module, "image_search_service", images)
+    _services["images"] = images
 
     events = await _collect("more like the second one", context=ChatContext(shown_ids=["n-1", "n-2"]))
 
@@ -403,12 +411,12 @@ async def test_similar_with_focus_id_uses_image_search(monkeypatch):
     """'show me similar ones' with focus_id routes to image similarity."""
     search = _search_mock([])
     search.get_products.return_value = [Product(product_id="n-5", name="Gold Necklace")]
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     images = AsyncMock()
     images.similar.return_value = SimilarProductsResponse(
         product_id="n-5", products=[ImageMatch(product_id="n-9", similarity=0.85)]
     )
-    monkeypatch.setattr(chat_module, "image_search_service", images)
+    _services["images"] = images
 
     events = await _collect("show me similar ones", context=ChatContext(shown_ids=["n-5"], focus_id="n-5"))
 
@@ -420,7 +428,7 @@ async def test_similar_with_focus_id_uses_image_search(monkeypatch):
 @pytest.mark.asyncio
 async def test_general_question_is_answered_without_cards(monkeypatch):
     search = _search_mock([])
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
 
     async def answer(message, history):
         yield "Long earrings balance a round face."
@@ -442,7 +450,7 @@ async def test_catalog_overview_lists_categories_and_asks_follow_up(monkeypatch)
         {"category": "Bangles", "count": 227, "min_price": 35879, "max_price": 1474611,
          "samples": [Product(product_id="b-1")]},
     ]
-    monkeypatch.setattr(chat_module, "search_service", search)
+    _services["search"] = search
     extract = AsyncMock()
     monkeypatch.setattr(chat_module, "extract_query_intent", extract)
 

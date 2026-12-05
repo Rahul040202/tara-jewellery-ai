@@ -501,7 +501,7 @@ function addMessage(role, text = '') {
   }
   const content = el('div', 'message-content');
   if (role === 'user') content.append(el('div', 'user-bubble', text));
-  else content.append(el('div', 'assistant-name', 'Tara AI'));
+  else content.append(el('div', 'assistant-name', 'Tara Jewellery'));
   row.append(content);
   messagesEl.append(row);
   return { row, content };

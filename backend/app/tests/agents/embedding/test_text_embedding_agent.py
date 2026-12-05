@@ -46,7 +46,7 @@ async def test_embedding_encode_runs_off_event_loop():
     agent = TextEmbeddingAgent()
     agent.embedding_model = FakeModel()
 
-    assert await agent.create_embeddings_from_text("test jewelry") == [0.25, 0.75]
+    assert await agent.create_embeddings_from_text("test jewellery") == [0.25, 0.75]
     assert model_threads[0] != event_loop_thread
 
 

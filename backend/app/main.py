@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Tara-AI API",
+    title="Tara Jewellery API",
     lifespan=lifespan,
 )
 

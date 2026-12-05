@@ -1,8 +1,8 @@
-# Tara-AI: AI-Powered Jewelry Recommendation Assistant
+# Tara Jewellery: AI-Powered Jewellery Recommendation Assistant
 
 ## Overview
 
-**Tara-AI** is a multimodal jewelry recommendation platform that transforms traditional jewelry shopping into an intelligent conversational experience. Instead of relying on static filters and keyword searches, Tara-AI acts as a virtual jewelry consultant that understands customer preferences through natural language and image inputs.
+**Tara Jewellery** is a multimodal jewellery recommendation platform that transforms traditional jewellery shopping into an intelligent conversational experience. Instead of relying on static filters and keyword searches, Tara Jewellery acts as a virtual jewellery consultant that understands customer preferences through natural language and image inputs.
 
 Using **LLMs, computer vision embeddings, and vector search**, the system delivers personalized recommendations based on budget, occasion, metal type, gemstones, design style, and visual similarity.
 
@@ -10,7 +10,7 @@ Using **LLMs, computer vision embeddings, and vector search**, the system delive
 
 ## Problem Statement
 
-Traditional jewelry shopping platforms often face challenges such as:
+Traditional jewellery shopping platforms often face challenges such as:
 
 * Limited personalization
 * Ineffective keyword-based searches
@@ -24,15 +24,15 @@ As a result, customers spend significant time browsing large catalogs before fin
 
 ## Solution
 
-Tara-AI enables customers to:
+Tara Jewellery enables customers to:
 
-* Discover jewelry through natural conversations
+* Discover jewellery through natural conversations
 * Upload reference images for similar product search
 * Receive personalized recommendations
 * Combine text and image inputs for hybrid search
 * Maintain preference memory throughout a session
 
-The platform functions as a digital jewelry consultant, guiding users toward products that match their needs and preferences.
+The platform functions as a digital jewellery consultant, guiding users toward products that match their needs and preferences.
 
 ---
 
@@ -71,7 +71,7 @@ Each recommendation is ranked and tailored to the user's preferences.
 
 ### Image-Based Similarity Search
 
-Users can upload jewelry images to find visually similar products.
+Users can upload jewellery images to find visually similar products.
 
 Example:
 
@@ -112,7 +112,7 @@ Every recommendation includes a clear explanation.
 
 Example:
 
-✅ Matches your preferred gold jewelry style
+✅ Matches your preferred gold jewellery style
 ✅ Suitable for anniversary gifting
 ✅ Within your budget
 ✅ Similar to your uploaded reference image
@@ -193,7 +193,7 @@ Final Recommendation
 
 ## Key Highlights
 
-* Conversational jewelry discovery
+* Conversational jewellery discovery
 * Personalized recommendations
 * Image-based similarity search
 * Multimodal (text + image) retrieval
@@ -204,5 +204,5 @@ Final Recommendation
 
 ## Expected Outcome
 
-Tara-AI aims to simplify jewelry discovery, improve recommendation relevance, and provide a personalized shopping experience similar to interacting with an in-store jewelry consultant. By combining conversational AI with multimodal search, customers can find products faster and more naturally.
+Tara Jewellery aims to simplify jewellery discovery, improve recommendation relevance, and provide a personalized shopping experience similar to interacting with an in-store jewellery consultant. By combining conversational AI with multimodal search, customers can find products faster and more naturally.
 

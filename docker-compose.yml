@@ -31,7 +31,7 @@ services:
         # Hot reload: sync local Python code
       - ./backend/app:/app/app
       - ./backend/tests:/app/tests
-      - ./backend/scripts:/app/scripts
+      - ./backend/pytest.ini:/app/pytest.ini:ro
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
         # written by app/scripts/enrich_products.py

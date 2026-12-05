@@ -10,7 +10,7 @@ from app.llm.prompts import load_prompt
 from app.services.image_search_service import _COMPLEMENTS
 
 LOWER = {category.lower() for category in CATEGORIES}
-PHOTO_JS = Path(__file__).resolve().parents[2] / "static" / "js" / "photo.js"
+PHOTO_JS = Path(__file__).resolve().parents[2] / "app" / "static" / "js" / "photo.js"
 
 
 def test_category_list_reads_as_prose():

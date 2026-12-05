@@ -34,28 +34,31 @@ async def migrate_mongo(dry_run: bool) -> None:
         await mongo.close()
 
 
+def _renamed(metadata: dict) -> dict:
+    changes = {}
+    for old, new in RENAMES.items():
+        if old in metadata:
+            changes[old] = None
+            changes[new] = metadata.get(new, metadata[old])
+    return changes
+
+
 async def migrate_chroma(name: str, dry_run: bool) -> None:
     chroma = ChromaCollectionBase()
     try:
         collection = await chroma._get_collection(name)
         updated = offset = 0
         while True:
-            page = await collection.get(
-                limit=_PAGE, offset=offset, include=["embeddings", "documents", "metadatas"]
-            )
+            page = await collection.get(limit=_PAGE, offset=offset, include=["metadatas"])
             ids = page["ids"]
             if not ids:
                 break
             stale = [i for i, metadata in enumerate(page["metadatas"]) if metadata and RENAMES.keys() & metadata.keys()]
             if stale and not dry_run:
-                await collection.upsert(
+                # Chroma merges metadata on write; a None value deletes the old key
+                await collection.update(
                     ids=[ids[i] for i in stale],
-                    embeddings=[page["embeddings"][i] for i in stale],
-                    documents=[page["documents"][i] for i in stale],
-                    metadatas=[
-                        {RENAMES.get(key, key): value for key, value in page["metadatas"][i].items()}
-                        for i in stale
-                    ],
+                    metadatas=[_renamed(page["metadatas"][i]) for i in stale],
                 )
             updated += len(stale)
             offset += len(ids)

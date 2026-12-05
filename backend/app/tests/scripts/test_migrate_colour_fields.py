@@ -9,15 +9,9 @@ from app.scripts import migrate_colour_fields as migration
 
 def chroma_collection(metadatas):
     collection = MagicMock()
-    page = {
-        "ids": [f"p{i}" for i in range(len(metadatas))],
-        "embeddings": [[0.1 * i] for i in range(len(metadatas))],
-        "documents": [f"doc {i}" for i in range(len(metadatas))],
-        "metadatas": metadatas,
-    }
-    empty = {"ids": [], "embeddings": [], "documents": [], "metadatas": []}
-    collection.get = AsyncMock(side_effect=[page, empty])
-    collection.upsert = AsyncMock()
+    page = {"ids": [f"p{i}" for i in range(len(metadatas))], "metadatas": metadatas}
+    collection.get = AsyncMock(side_effect=[page, {"ids": [], "metadatas": []}])
+    collection.update = AsyncMock()
     return collection
 
 
@@ -28,7 +22,7 @@ def chroma(monkeypatch):
     return install
 
 
-async def test_chroma_renames_only_stale_records_and_keeps_embeddings(chroma):
+async def test_chroma_moves_values_and_deletes_old_keys_on_stale_records(chroma):
     collection = chroma_collection([
         {"category": "rings", "metal_colors": ["rose"], "stone_colors": ["red"]},
         {"category": "rings", "metal_colours": ["yellow"]},
@@ -37,11 +31,20 @@ async def test_chroma_renames_only_stale_records_and_keeps_embeddings(chroma):
 
     await migration.migrate_chroma("product_texts", dry_run=False)
 
-    collection.upsert.assert_awaited_once_with(
+    collection.update.assert_awaited_once_with(
         ids=["p0"],
-        embeddings=[[0.0]],
-        documents=["doc 0"],
-        metadatas=[{"category": "rings", "metal_colours": ["rose"], "stone_colours": ["red"]}],
+        metadatas=[{"metal_colors": None, "metal_colours": ["rose"], "stone_colors": None, "stone_colours": ["red"]}],
+    )
+
+
+async def test_chroma_keeps_existing_new_key_when_both_are_present(chroma):
+    collection = chroma_collection([{"metal_colors": ["rose"], "metal_colours": ["yellow"]}])
+    chroma(collection)
+
+    await migration.migrate_chroma("product_texts", dry_run=False)
+
+    collection.update.assert_awaited_once_with(
+        ids=["p0"], metadatas=[{"metal_colors": None, "metal_colours": ["yellow"]}]
     )
 
 
@@ -51,7 +54,7 @@ async def test_chroma_dry_run_does_not_write(chroma):
 
     await migration.migrate_chroma("product_images", dry_run=True)
 
-    collection.upsert.assert_not_awaited()
+    collection.update.assert_not_awaited()
 
 
 async def test_mongo_renames_top_level_and_attribute_source_keys(monkeypatch):

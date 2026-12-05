@@ -265,8 +265,12 @@ function renderProduct(product, { featured = false, badge = false, index = 0 } =
   similar.type = 'button';
   similar.setAttribute('aria-label', `Show pieces that look like ${product.name || 'this piece'}`);
   similar.addEventListener('click', event => { event.stopPropagation(); showSimilar(product); });
+  const setBtn = el('button', 'set-btn', 'Complete the Set');
+  setBtn.type = 'button';
+  setBtn.setAttribute('aria-label', `Complete the set with ${product.name || 'this piece'}`);
+  setBtn.addEventListener('click', event => { event.stopPropagation(); showMatchingSet(product); });
   const buttons = el('div', 'card-actions');
-  buttons.append(similar, details);
+  buttons.append(similar, setBtn, details);
   foot.append(buildPrice(product, 'product-price'), buttons);
   info.append(foot);
 
@@ -433,7 +437,11 @@ function renderDetail(product, back, state = {}) {
   similar.type = 'button';
   similar.addEventListener('click', () => { sheet.close(); showSimilar(product); });
 
-  actions.append(ask, save, similar);
+  const completeSet = el('button', 'btn', 'Complete the Set');
+  completeSet.type = 'button';
+  completeSet.addEventListener('click', () => { sheet.close(); showMatchingSet(product); });
+
+  actions.append(ask, save, similar, completeSet);
   frag.append(actions);
   sheetBody.replaceChildren(frag);
 }
@@ -599,6 +607,7 @@ async function sendMessage(value, opts = {}) {
   let text = '';
   let shown = 0;
   let received = false;
+  let matchingSetMode = false;
 
   const handle = event => {
     if (!event) return;
@@ -606,9 +615,23 @@ async function sendMessage(value, opts = {}) {
       received = true;
       const products = event.products || [];
       const mode = event.mode || 'new';
-      const title = { more: 'more for you', similar: 'with a similar look' }[mode] || 'for you';
-      shown += showProducts(reply, products, event.filters || {}, copy, { title, query: event.query, allowMore: mode !== 'similar' });
-      if (products.length) remember(products, { filters: event.filters || {}, query: event.query ?? null, append: mode === 'more' });
+      if (mode === 'matching_set') {
+        matchingSetMode = true;
+        let meta = {};
+        try { meta = JSON.parse(event.query || '{}'); } catch {}
+        const productId = meta.product_id;
+        const matchResp = { product_id: productId, available_categories: meta.available_categories || [], groups: event.groups || [] };
+        const fetchFn = cats => {
+          const u = `${API_URL}/api/search/matching-set/${encodeURIComponent(productId || '')}`;
+          return fetchJson(`${u}?categories=${encodeURIComponent(cats.join(','))}&limit=6`);
+        };
+        shown += matchResp.groups.reduce((s, g) => s + (g.products || []).length, 0);
+        showMatchingSetSection(reply.content, matchResp, fetchFn);
+      } else {
+        const title = { more: 'more for you', similar: 'with a similar look' }[mode] || 'for you';
+        shown += showProducts(reply, products, event.filters || {}, copy, { title, query: event.query, allowMore: mode !== 'similar' });
+        if (products.length) remember(products, { filters: event.filters || {}, query: event.query ?? null, append: mode === 'more' });
+      }
       if (text) thinking.remove();
       else {
         // Keep an indicator under the cards until the reply's first words arrive.
@@ -652,7 +675,7 @@ async function sendMessage(value, opts = {}) {
     if (id !== requestId) return;
     if (!text && !shown) {
       copy.textContent = 'I couldn’t find a match for that. Try naming a gemstone, a metal or a budget.';
-    } else if (shown) {
+    } else if (shown && !matchingSetMode) {
       addFollowups(reply);
     }
   } catch (error) {
@@ -830,6 +853,14 @@ async function runImageSearch(file, view, category = null) {
     (data.groups || []).forEach(group => {
       showProducts({ content: view.results }, group.products, {}, null, { title: `${group.category} to match`, allowMore: false });
     });
+    if (data.is_jewellery !== false && (data.products || []).length > 0) {
+      const ctaWrap = el('div', 'image-set-cta');
+      const ctaBtn = el('button', 'btn btn-set-cta', 'Complete the Look');
+      ctaBtn.type = 'button';
+      ctaBtn.addEventListener('click', () => showMatchingSetFromImage(file));
+      ctaWrap.append(ctaBtn);
+      view.results.append(ctaWrap);
+    }
   } catch (error) {
     if (error.name === 'AbortError' || id !== requestId) return;
     showError({ ...view.reply, content: view.results }, view.userRow, '', error, {
@@ -875,6 +906,198 @@ async function showSimilar(product) {
     if (error.name === 'AbortError' || id !== requestId) return;
     thinking.remove();
     reply.content.append(el('div', 'assistant-copy', 'I couldn’t load similar pieces just now. Please try again.'));
+  } finally {
+    thinking.remove();
+    if (id === requestId) { controller = null; setBusy(false); }
+  }
+}
+
+/* ---------- Matching set: "Complete the Look" ---------- */
+
+function renderMatchingSetGroups(container, groups) {
+  container.replaceChildren();
+  groups.forEach(group => {
+    const groupEl = el('div', 'matching-set-group');
+    groupEl.append(el('h5', 'matching-set-group-label', titleCase(group.category) + ' to match'));
+    const row = el('div', 'matching-set-row');
+    (group.products || []).forEach((product, index) => row.append(renderProduct(product, { index })));
+    groupEl.append(row);
+    container.append(groupEl);
+  });
+}
+
+/* Names the requested categories that found nothing, so an empty pick is never silent. */
+function noteMissing(container, groups, requested) {
+  const found = new Set(groups.map(group => group.category.toLowerCase()));
+  const missing = requested.map(category => category.toLowerCase()).filter(category => !found.has(category));
+  if (!missing.length) return;
+  const names = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} or ${missing.at(-1)}` : missing[0];
+  const hint = groups.length ? '' : ' Try another type above.';
+  container.prepend(el('p', 'matching-set-empty', `I couldn’t find ${names} to match this piece.${hint}`));
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+
+function showMatchingSetSection(container, response, fetchFn) {
+  const section = el('div', 'matching-set-section');
+  if (!response.available_categories?.length && !response.groups?.length) {
+    container.append(section);
+    return section;
+  }
+  const selected = new Set((response.available_categories || []).slice(0, 2));
+  let latest = 0;  // only the newest chip click may draw, however the responses arrive
+  const groups = el('div', 'matching-set-groups');
+  renderMatchingSetGroups(groups, response.groups || []);
+  noteMissing(groups, response.groups || [], [...selected]);
+
+  const chipRow = el('div', 'matching-set-chips');
+  chipRow.setAttribute('role', 'group');
+  chipRow.setAttribute('aria-label', 'Choose which pieces to show');
+
+  (response.available_categories || []).forEach(cat => {
+    const active = selected.has(cat);
+    const chip = el('button', `chip chip-sm${active ? ' active' : ''}`, titleCase(cat));
+    chip.type = 'button';
+    chip.setAttribute('aria-pressed', String(active));
+    chip.addEventListener('click', async () => {
+      if (selected.has(cat)) selected.delete(cat); else selected.add(cat);
+      chip.setAttribute('aria-pressed', String(selected.has(cat)));
+      chip.classList.toggle('active', selected.has(cat));
+      const call = ++latest;
+      if (selected.size === 0) {
+        groups.replaceChildren(el('p', 'matching-set-empty', 'Choose a type above to see matching pieces.'));
+        return;
+      }
+      const cats = [...selected];
+      const thinking = buildThinking('Finding matching pieces…');
+      groups.replaceChildren(thinking);
+      try {
+        const updated = await fetchFn(cats);
+        if (call !== latest) return;
+        thinking.remove();
+        renderMatchingSetGroups(groups, updated.groups || []);
+        noteMissing(groups, updated.groups || [], cats);
+        scrollToBottom();
+      } catch {
+        if (call !== latest) return;
+        thinking.remove();
+        groups.append(el('div', 'assistant-copy', 'Could not load matching pieces. Try again.'));
+      }
+    });
+    chipRow.append(chip);
+  });
+
+  section.append(el('h4', 'matching-set-title', 'Complete the Look'), chipRow, groups);
+  container.append(section);
+  scrollToBottom();
+  return section;
+}
+
+async function showMatchingSet(product) {
+  if (!product.product_id) return;
+  if (busy) controller?.abort();
+  document.querySelectorAll('.followups').forEach(n => n.remove());
+  document.body.classList.add('has-chat');
+  welcome.hidden = true;
+
+  addMessage('user', `Complete the set with the ${clean(product.name) || 'this piece'}`);
+  const reply = addMessage('assistant');
+  const id = ++requestId;
+  controller = new AbortController();
+  const thinking = buildThinking('Finding pieces to complete the set…');
+  reply.content.append(thinking);
+  pinned = true;
+  scrollToBottom({ force: true, smooth: true });
+  setBusy(true);
+
+  try {
+    const url = `${API_URL}/api/search/matching-set/${encodeURIComponent(product.product_id)}`;
+    const r1 = await fetch(url, { signal: controller.signal });
+    const meta = await r1.json().catch(() => ({}));
+    if (!r1.ok) throw new Error(typeof meta.detail === 'string' ? meta.detail : `Could not load matching set (${r1.status}).`);
+    if (id !== requestId) return;
+
+    const defaultCats = (meta.available_categories || []).slice(0, 2);
+    let initial = meta;
+    if (defaultCats.length) {
+      const r2 = await fetch(`${url}?categories=${encodeURIComponent(defaultCats.join(','))}&limit=6`, { signal: controller.signal });
+      initial = await r2.json().catch(() => meta);
+      if (id !== requestId) return;
+    }
+
+    thinking.remove();
+    chatContext.focus_id = String(product.product_id);
+    const fetchFn = cats => fetchJson(`${url}?categories=${encodeURIComponent(cats.join(','))}&limit=6`);
+    showMatchingSetSection(reply.content, initial, fetchFn);
+
+    if (!initial.groups?.length && !initial.available_categories?.length) {
+      reply.content.append(el('div', 'assistant-copy', 'I couldn’t find complementary pieces for that one.'));
+    }
+  } catch (error) {
+    if (error.name === 'AbortError' || id !== requestId) return;
+    thinking.remove();
+    reply.content.append(el('div', 'assistant-copy', 'I couldn’t load the matching set just now. Please try again.'));
+  } finally {
+    thinking.remove();
+    if (id === requestId) { controller = null; setBusy(false); }
+  }
+}
+
+async function showMatchingSetFromImage(file) {
+  if (busy) controller?.abort();
+  document.querySelectorAll('.followups').forEach(n => n.remove());
+  document.body.classList.add('has-chat');
+  welcome.hidden = true;
+
+  addMessage('user', 'Find pieces to complete this look');
+  const reply = addMessage('assistant');
+  const id = ++requestId;
+  controller = new AbortController();
+  const thinking = buildThinking('Finding pieces to complete the look…');
+  reply.content.append(thinking);
+  pinned = true;
+  scrollToBottom({ force: true, smooth: true });
+  setBusy(true);
+
+  try {
+    const f1 = new FormData();
+    f1.append('image', file);
+    const r1 = await fetch(`${API_URL}/api/search/matching-set/from-image`, { method: 'POST', body: f1, signal: controller.signal });
+    const meta = await r1.json().catch(() => ({}));
+    if (!r1.ok) throw new Error(typeof meta.detail === 'string' ? meta.detail : `Could not load matching set (${r1.status}).`);
+    if (id !== requestId) return;
+
+    const defaultCats = (meta.available_categories || []).slice(0, 2);
+    let initial = meta;
+    if (defaultCats.length) {
+      const f2 = new FormData();
+      f2.append('image', file);
+      f2.append('categories', defaultCats.join(','));
+      const r2 = await fetch(`${API_URL}/api/search/matching-set/from-image`, { method: 'POST', body: f2, signal: controller.signal });
+      initial = await r2.json().catch(() => meta);
+      if (id !== requestId) return;
+    }
+
+    thinking.remove();
+    const fetchFn = cats => {
+      const form = new FormData();
+      form.append('image', file);
+      form.append('categories', cats.join(','));
+      return fetchJson(`${API_URL}/api/search/matching-set/from-image`, { method: 'POST', body: form });
+    };
+    showMatchingSetSection(reply.content, initial, fetchFn);
+
+    if (!initial.groups?.length && !initial.available_categories?.length) {
+      reply.content.append(el('div', 'assistant-copy', 'I couldn’t find complementary pieces for this photo.'));
+    }
+  } catch (error) {
+    if (error.name === 'AbortError' || id !== requestId) return;
+    thinking.remove();
+    reply.content.append(el('div', 'assistant-copy', 'I couldn’t load matching pieces just now. Please try again.'));
   } finally {
     thinking.remove();
     if (id === requestId) { controller = null; setBusy(false); }

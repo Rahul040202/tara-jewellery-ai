@@ -89,6 +89,12 @@ COMPARE_PATTERN = (
     r"\bwhich\s+(?:one\s+)?is\s+better\b|\bwhich\s+(?:one\s+)?should\s+i\b|\bvs\.?\b|\bversus\b"
 )
 SIMILAR_PATTERN = r"\b(?:similar|more\s+like|same\s+(?:style|design|look)|looks?\s+like|like\s+(?:this|that|it|the\s+\w+\s+one))\b"
+MATCHING_SET_PATTERN = (
+    r"\b(?:complete\s+(?:the|my)\s+(?:set|look)|what\s+goes\s+with|pair\s+with|"
+    r"matching\s+(?:pieces?|set|earrings?|bangles?|rings?|necklace)|"
+    r"goes?\s+with\s+(?:this|it|that)|accessories?\s+for\s+(?:this|it)|"
+    r"complement(?:s|ing)?|complete\s+(?:this|my)\s+(?:jewellery|jewelry|outfit))\b"
+)
 
 # Spec questions answered straight from the catalog record
 DETAIL_FIELDS = {

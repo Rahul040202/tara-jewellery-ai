@@ -1,6 +1,7 @@
 """Chat response service and SSE event preparation."""
 
 import asyncio
+import json
 import logging
 import re
 import statistics
@@ -49,15 +50,20 @@ def _event_products(products: list[Any]) -> list[dict[str, Any]]:
 
 
 def _recommendations(products: list[Any], *, filters: dict | None = None, query: str | None = None,
-                     mode: str = "new") -> dict[str, Any]:
-    """Cards for the page; ``mode`` is "new", "more" (append to the last results) or "similar"."""
-    return {
+                     mode: str = "new", groups: list[Any] | None = None) -> dict[str, Any]:
+    """Cards for the page; ``mode`` is "new", "more", "similar", or "matching_set"."""
+    event: dict[str, Any] = {
         "type": "recommendations",
         "products": _event_products(products),
         "filters": filters or {},
         "query": query,
         "mode": mode,
     }
+    if groups is not None:
+        event["groups"] = [
+            {"category": g.category, "products": _event_products(g.products)} for g in groups
+        ]
+    return event
 
 
 def _token(text: str) -> dict[str, Any]:
@@ -310,6 +316,36 @@ class ChatService:
         names = await search_service.get_products([product_id])
         name = (names[0].name or "that piece").strip() if names else "that piece"
         yield _token(f"Here are pieces that look like **{name}**: a similar shape, gold colour and stones.")
+
+    async def _matching_set(self, message: str, decision: Route, history: list[str], context: ChatContext | None):
+        """Pieces from complementary categories that complete the look of a shown product."""
+        product_id = decision.product_ids[0]
+        yield {"type": "status", "message": "Finding pieces to complete the set"}
+        names = await search_service.get_products([product_id])
+        product = names[0] if names else None
+        if product is None:
+            yield _token(PIECE_GONE_REPLY)
+            return
+        # Pre-select the first two available complement categories
+        from app.services.image_search_service import _COMPLEMENTS
+        anchor_cat = (product.category or "").strip().lower()
+        available = _COMPLEMENTS.get(anchor_cat, [])
+        default_cats = available[:2]
+        found = await image_search_service.matching_set(product_id, categories=default_cats, limit=6)
+        if found is None:
+            yield _token(PIECE_GONE_REPLY)
+            return
+        yield {"type": "focus", "product_id": product_id}
+        if not found.groups:
+            yield _token("I couldn't find complementary pieces for that one right now.")
+            return
+        yield _recommendations([], mode="matching_set", groups=found.groups,
+                               query=json.dumps({"available_categories": found.available_categories,
+                                                 "anchor_category": found.anchor_category,
+                                                 "product_id": product_id}))
+        name = (product.name or "that piece").strip()
+        cats = " and ".join(g.category.lower() for g in found.groups)
+        yield _token(f"Here are {cats} that go well with **{name}** — same metal colour and style.")
 
 
 chat_service = ChatService()

@@ -4,12 +4,10 @@ import re
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
-from app.agents.intent_extraction_agent import extract_query_intent
 from app.core.config import settings
-from app.llm import chat, stream_chat
+from app.domain.catalog_overview import format_inr
+from app.llm import stream_chat
 from app.llm.prompts import load_prompt
-from app.services.catalog_overview import format_inr
-from app.services.search_service import search_products
 
 _SYSTEM_PROMPT = load_prompt("sales_agent")
 _PRODUCT_QA_PROMPT = load_prompt("product_qa")
@@ -36,12 +34,12 @@ def _describe(product: Mapping[str, Any], *, detailed: bool) -> str:
     )
     if metal:
         parts.append(f"metal: {metal}")
-    if product.get("metal_colors"):
-        parts.append(f"gold colour: {', '.join(product['metal_colors'])}")
+    if product.get("metal_colours"):
+        parts.append(f"gold colour: {', '.join(product['metal_colours'])}")
     stones = product.get("stone_types") or product.get("gemstones")
     if stones:
         parts.append(f"stones: {', '.join(map(str, stones))}")
-    for field in ("stone_colors", "look", "styles", "occasion") if detailed else ("look",):
+    for field in ("stone_colours", "look", "styles", "occasion") if detailed else ("look",):
         value = product.get(field)
         if value:
             parts.append(f"{field.replace('_', ' ')}: {', '.join(map(str, value)) if isinstance(value, list) else value}")
@@ -100,17 +98,6 @@ def _messages(
         {"role": "system", "content": _SYSTEM_PROMPT},
         {"role": "user", "content": f"{earlier}Customer request: {message}\n\n{catalog}"},
     ]
-
-
-async def recommend(message: str) -> dict[str, Any]:
-    """Find catalog products and ask Qwen to write a grounded sales response."""
-    intent = await extract_query_intent(message)
-    products = await search_products(message, intent=intent)
-    assistant_message = await chat(_messages(message, products), options=_REPLY_OPTIONS)
-    return {
-        "message": assistant_message,
-        "products": products,
-    }
 
 
 async def stream_recommendation_reply(

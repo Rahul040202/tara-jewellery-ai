@@ -62,7 +62,7 @@ def sheet(path: Path, result: dict, out: Path) -> None:
         for c, product in enumerate(products):
             x = 10 + (c + 1) * (THUMB + 10)
             canvas.paste(thumb(product["image_url"]), (x, y + 10 if r else y))
-            colours = "/".join(product.get("metal_colors") or [])
+            colours = "/".join(product.get("metal_colours") or [])
             draw.text((x, y + THUMB + 12), f"{product['similarity']:.3f} {colours} {product.get('look') or ''}", fill="black")
             draw.text((x, y + THUMB + 24), product["name"].strip()[:24], fill="black")
     canvas.save(out)

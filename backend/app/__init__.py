@@ -1,1 +1,1 @@
-"""Tara-AI backend application."""
+"""Tara Jewellery backend application."""

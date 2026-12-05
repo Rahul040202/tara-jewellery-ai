@@ -22,8 +22,8 @@ sys.path.insert(0, str(Path.cwd()))
 
 from app.agents.embedding.image_preprocessing import cached_cut_out, plain_background_mask  # noqa: E402
 from app.db.chroma.collections import ProductImagesCollection  # noqa: E402
-from app.models.product import Product  # noqa: E402
-from app.services.attribute_extraction import LOOK_PROMPTS, colours_from_cutout, from_text  # noqa: E402
+from app.domain.attributes import LOOK_PROMPTS, colours_from_cutout, from_text  # noqa: E402
+from app.domain.product import Product  # noqa: E402
 
 THRESHOLDS = (0.5, 0.6, 0.7, 0.8, 0.9)
 
@@ -60,16 +60,16 @@ async def main() -> None:
             continue
         original.thumbnail((256, 256))
         shoot = "studio" if plain_background_mask(original) is not None else "lifestyle"
-        if len(text["metal_colors"]) == 1 and found["metal_colors"]:
-            pairs[shoot]["metal"].append((set(text["metal_colors"]), found["metal_colors"][0]))
+        if len(text["metal_colours"]) == 1 and found["metal_colours"]:
+            pairs[shoot]["metal"].append((set(text["metal_colours"]), found["metal_colours"][0]))
         # Rubies photograph pink, so a red guess counts for pink stones too
-        truth = set(text["stone_colors"]) - {"white"}
+        truth = set(text["stone_colours"]) - {"white"}
         truth |= {"red"} if "pink" in truth else set()
-        if "Stone" in product.gemstones and truth and found["stone_colors"]:
-            pairs[shoot]["stone"].append((truth, found["stone_colors"][0]))
+        if "Stone" in product.gemstones and truth and found["stone_colours"]:
+            pairs[shoot]["stone"].append((truth, found["stone_colours"][0]))
         if not product.gemstones:
             plain += 1
-            plain_with_colour += bool(found["stone_colors"])
+            plain_with_colour += bool(found["stone_colours"])
 
     for shoot, found in pairs.items():
         print(f"{shoot}: metal colour, {len(found['metal'])} labelled: {precision_table(found['metal'])}")

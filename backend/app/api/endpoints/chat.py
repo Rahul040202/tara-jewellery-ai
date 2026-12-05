@@ -7,8 +7,9 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 
+from app.api.deps import Chat
 from app.schemas.chat import ChatRequest
-from app.services.chat_service import chat_service
+from app.services.chat_service import ChatService
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 logger = logging.getLogger(__name__)
@@ -18,9 +19,9 @@ def _sse(event: dict) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-async def _events(request: ChatRequest) -> AsyncIterator[str]:
+async def _events(chat: ChatService, request: ChatRequest) -> AsyncIterator[str]:
     try:
-        async for event in chat_service.respond(request.message, history=request.history, context=request.context):
+        async for event in chat.respond(request.message, history=request.history, context=request.context):
             yield _sse(event)
     except Exception:
         logger.exception("Chat failed")
@@ -28,21 +29,21 @@ async def _events(request: ChatRequest) -> AsyncIterator[str]:
 
 
 @router.post("")
-async def chat(request: ChatRequest) -> StreamingResponse:
+async def chat_stream(chat: Chat, request: ChatRequest) -> StreamingResponse:
     return StreamingResponse(
-        _events(request),
+        _events(chat, request),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
 @router.websocket("/ws")
-async def chat_websocket(websocket: WebSocket) -> None:
+async def chat_websocket(websocket: WebSocket, chat: Chat) -> None:
     """Stream chat events over WebSocket; send one JSON request per connection."""
     await websocket.accept()
     try:
         request = ChatRequest.model_validate(await websocket.receive_json())
-        async for event in chat_service.respond(
+        async for event in chat.respond(
             request.message, history=request.history, context=request.context
         ):
             await websocket.send_json(event)

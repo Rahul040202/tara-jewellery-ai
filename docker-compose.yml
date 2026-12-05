@@ -31,7 +31,7 @@ services:
         # Hot reload: sync local Python code
       - ./backend/app:/app/app
       - ./backend/tests:/app/tests
-      - ./backend/scripts:/app/scripts
+      - ./backend/pytest.ini:/app/pytest.ini:ro
         # data mounts
       - ./Data/dataset-clean/all_jewellery_products_clean.json:/app/data/all_jewellery_products_clean.json:ro
         # written by app/scripts/enrich_products.py
@@ -44,7 +44,7 @@ services:
 
   ollama:
     image: ollama/ollama:latest
-    container_name: tara-ollama
+    container_name: tara-jewellery-ollama
     ports:
       - "11434:11434"
     volumes:
@@ -53,7 +53,7 @@ services:
 
   ollama-init:
     image: ollama/ollama:latest
-    container_name: tara-ollama-model-init
+    container_name: tara-jewellery-ollama-init
     environment:
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
@@ -68,7 +68,7 @@ services:
     restart: "no"
   mongodb:
     image: mongo:8
-    container_name: jewellery-mongodb
+    container_name: tara-jewellery-mongodb
     ports:
       - "27017:27017"
     volumes:
@@ -82,7 +82,7 @@ services:
 
   chromadb:
     image: chromadb/chroma:latest
-    container_name: jewellery-chromadb
+    container_name: tara-jewellery-chromadb
     ports:
       - "8001:8000"
     volumes:

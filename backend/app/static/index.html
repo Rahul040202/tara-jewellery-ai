@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f3f4f6">
   <meta name="description" content="Describe an occasion, a gemstone or a budget and Tara will suggest fine jewellery to match.">
-  <title>Tara | Fine jewellery concierge</title>
+  <title>Tara Jewellery | Fine jewellery concierge</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 </head>
 <body>
 
-  <!-- Icon sprite: referenced by app.js and the markup below -->
+  <!-- Icon sprite: referenced by the scripts in js/ and the markup below -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <symbol id="i-gem" viewBox="0 0 120 110" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
       <path d="M30 10H90L112 38L60 104L8 38Z M8 38H112 M30 10L42 38L60 10L78 38L90 10 M42 38L60 104L78 38"/>
@@ -44,10 +44,10 @@
 
   <div class="app">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Tara, fine jewellery">
+      <a class="brand" href="/" aria-label="Tara Jewellery">
         <svg class="brand-gem" viewBox="0 0 120 110" aria-hidden="true"><use href="#i-gem"/></svg>
         <span class="brand-name">Tara</span>
-        <span class="brand-sub">Fine jewellery</span>
+        <span class="brand-sub">Jewellery</span>
       </a>
       <nav class="top-actions" aria-label="Chat actions">
         <a class="top-link" id="contact" href="#" hidden>Talk to a jeweller</a>
@@ -160,6 +160,6 @@
     <div class="sheet-body" id="sheet-body"></div>
   </dialog>
 
-  <script src="/static/app.js?v=4" defer></script>
+  <script type="module" src="/static/js/main.js?v=5"></script>
 </body>
 </html>

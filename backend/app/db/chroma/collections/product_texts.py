@@ -6,12 +6,12 @@ from typing import Any
 
 from app.agents.embedding import TextEmbeddingAgent
 from app.db.chroma.base import ChromaCollectionBase
-from app.models.product import Product
+from app.domain.product import Product
 
 
 COLLECTION_NAME = "product_texts"
 _PRODUCT_FIELDS = set(Product.model_fields)
-_LIST_FIELDS = ("gemstones", "styles", "occasion", "metal_colors", "stone_types", "stone_colors")
+_LIST_FIELDS = ("gemstones", "styles", "occasion", "metal_colours", "stone_types", "stone_colours")
 
 
 class ProductTextsCollection(ChromaCollectionBase):
@@ -20,6 +20,10 @@ class ProductTextsCollection(ChromaCollectionBase):
     def __init__(self,embedding_agent: TextEmbeddingAgent|None = None) -> None:
         super().__init__()
         self.embedding_agent = embedding_agent or TextEmbeddingAgent()
+
+    async def ensure_ready(self) -> None:
+        """Create the collection if it is missing."""
+        await self._get_collection(COLLECTION_NAME)
 
     async def add_product(self, product: Product) -> bool:
         ids, embeddings, documents, metadatas = await self._prepare_products([product])

@@ -2,7 +2,7 @@ import asyncio
 
 from sentence_transformers import SentenceTransformer
 
-from app.models import Product
+from app.domain.product import Product
 
 
 class TextEmbeddingAgent:

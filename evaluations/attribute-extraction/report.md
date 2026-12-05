@@ -4,9 +4,9 @@ The catalog only says `metal: Gold` and `gemstones: Diamond | Stone`. `app/scrip
 
 | Field | Values | Source |
 |---|---|---|
-| `metal_colors` | yellow, rose, white (two-tone pieces get two) | text, then pixels |
+| `metal_colours` | yellow, rose, white (two-tone pieces get two) | text, then pixels |
 | `stone_types` | diamond, ruby, emerald, pearl, … | text only |
-| `stone_colors` | white, red, pink, green, blue, purple, black, yellow, multi | text, then pixels |
+| `stone_colours` | white, red, pink, green, blue, purple, black, yellow, multi | text, then pixels |
 | `look` | traditional, modern | text, then zero-shot on the image embedding |
 
 `attribute_sources` records which source set each field.

@@ -1,5 +1,7 @@
 """Small-talk patterns and canned replies."""
 
+from app.constants.catalog import category_list
+
 MAX_MESSAGE_CHARS = 80
 FILLER = (
     r"(?:there|tara|team|all|everyone|again|so\s+much|a\s+lot|very\s+much|dear|friend|"
@@ -22,8 +24,8 @@ PRIORITY = ("bye", "thanks", "help", "how_are_you", "greeting", "ack")
 REPLIES = {
     "greeting": (
         "Hello! I'm here to help you find the perfect piece of jewellery. "
-        "Tell me what you're looking for, like rings, earrings, necklaces, pendants, "
-        "bracelets or bangles, or share an occasion or budget and I'll pull up some options."
+        f"Tell me what you're looking for, like {category_list('or')}, "
+        "or share an occasion or budget and I'll pull up some options."
     ),
     "how_are_you": (
         "I'm doing well, thank you for asking! What can I help you find today? "

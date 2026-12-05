@@ -38,7 +38,7 @@ _ANY_WEIGHT = re.compile(_WEIGHT)
 _NEGATED = re.compile(rf"\b{pat.NEGATION}$")
 _AGE = re.compile(pat.AGE)
 _CHAIN = re.compile(rf"\b(?:{pat.CHAIN})\b")
-_EAR_RINGS = re.compile(r"\bear\s?rings?\b")
+_EAR_RINGS = re.compile(r"\bear[\s-]*rings?\b")
 _PLAIN_GOLD = re.compile(rf"\b(?:{pat.PLAIN_GOLD})\b")
 _NO_DIAMONDS = re.compile(rf"\b{pat.NEGATION}(?:{pat.GEMSTONE_PATTERNS['Diamond']})\b")
 _METAL_COLOURS = re.compile(pat.METAL_COLOURS)
@@ -126,7 +126,7 @@ def _stones(text: str) -> tuple[list[str], list[str], list[str]]:
 
 def _stone_colours(text: str) -> list[str]:
     colours: list[str] = []
-    for pattern, values in pat.STONE_COLOUR_WORDS.values():
+    for pattern, values in pat.STONE_COLOUR_PATTERNS.values():
         for match in re.finditer(rf"\b(?:{pattern})\b(?!\s+gold\b)", text):
             if not _NEGATED.search(text[: match.start()]):
                 colours += [value for value in values if value not in colours]

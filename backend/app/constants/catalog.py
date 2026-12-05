@@ -1,5 +1,7 @@
 """Catalog vocabulary shared by schemas, validation and extraction."""
 
+from app.constants.vocabulary import STONE_TYPE_WORDS, words_pattern
+
 # In the order they are listed to customers
 CATEGORIES = ("Rings", "Earrings", "Necklaces", "Pendants", "Bangles", "Bracelets")
 TARGET_GENDERS = ("Kids", "Men", "Unisex", "Women")
@@ -19,27 +21,7 @@ LOOKS = ("traditional", "modern")
 
 # pattern -> (stone type, its usual colour)
 STONE_PATTERNS = {
-    r"diamonds?|polki|uncut|kundan": ("diamond", "white"),
-    r"cubic\s+zirconias?|zircons?|cz": ("cubic zirconia", "white"),
-    r"ruby|rubies": ("ruby", "red"),
-    r"emeralds?": ("emerald", "green"),
-    r"sapphires?": ("sapphire", "blue"),
-    r"pearls?": ("pearl", "white"),
-    r"amethysts?": ("amethyst", "purple"),
-    r"onyx": ("onyx", "black"),
-    r"tourmalines?": ("tourmaline", "pink"),
-    r"citrines?": ("citrine", "yellow"),
-    r"corals?": ("coral", "red"),
-    r"turquoises?": ("turquoise", "blue"),
-    r"tanzanites?": ("tanzanite", "blue"),
-    r"topaz": ("topaz", "blue"),
-    r"garnets?": ("garnet", "red"),
-    r"opals?": ("opal", "white"),
-    r"peridots?": ("peridot", "green"),
-    r"spinels?": ("spinel", "red"),
-    r"lapis": ("lapis", "blue"),
-    r"nava?ratna": ("navratna", "multi"),
-    r"enamel": ("enamel", None),
+    words_pattern(words): (stone, colour) for stone, (words, colour) in STONE_TYPE_WORDS.items()
 }
 
 

@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from app.api.endpoints.helper import normalize_category
 from app.schemas.product import (
     ImageSearchResponse,
+    MatchingSetResponse,
     ProductSearchRequest,
     ProductSearchResponse,
     SimilarProductsResponse,
@@ -59,6 +60,51 @@ async def similar_products(product_id: str, limit: int = Query(default=12, ge=1,
     if result is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return result
+
+
+@router.get(
+    "/matching-set/{product_id}",
+    response_model=MatchingSetResponse,
+    summary="Complete the set",
+    description=(
+        "Pieces from complementary categories that match a catalog product's style. "
+        "Pass ?categories=Earrings,Bangles to fetch products for those groups; "
+        "omit to get just the available_categories chip list."
+    ),
+)
+async def matching_set(
+    product_id: str,
+    categories: str = Query(default="", description="Comma-separated categories to load, e.g. Earrings,Bangles"),
+    limit: int = Query(default=6, ge=1, le=20),
+):
+    cats = [c.strip() for c in categories.split(",") if c.strip()] if categories else []
+    result = await image_search_service.matching_set(product_id, categories=cats, limit=limit)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return result
+
+
+@router.post(
+    "/matching-set/from-image",
+    response_model=MatchingSetResponse,
+    summary="Complete the set from photo",
+    description=(
+        "Upload a jewellery photo and get complementary pieces from other categories. "
+        "Pass ?categories=Earrings,Bangles to fetch products for those groups."
+    ),
+)
+async def matching_set_from_image(
+    image: UploadFile = File(..., description="Photo (JPEG, PNG, WebP, HEIC…), up to 8 MB"),
+    categories: str = Form(default="", description="Comma-separated categories to load"),
+    limit: int = Form(default=6, ge=1, le=20),
+):
+    if not is_image_upload(image):
+        raise HTTPException(status_code=415, detail="image must be a photo such as JPEG, PNG, WebP or HEIC")
+    contents = await image.read(MAX_IMAGE_BYTES + 1)
+    if len(contents) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="image must be 8 MB or smaller")
+    cats = [c.strip() for c in categories.split(",") if c.strip()] if categories else []
+    return await image_search_service.matching_set_from_image(contents, categories=cats, limit=limit)
 
 
 @router.post(

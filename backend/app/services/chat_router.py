@@ -24,6 +24,7 @@ _ORDINAL = re.compile(pat.ORDINAL_REFERENCE)
 _THIS_PIECE = re.compile(pat.THIS_PIECE)
 _COMPARE = re.compile(pat.COMPARE_PATTERN)
 _SIMILAR = re.compile(pat.SIMILAR_PATTERN)
+_MATCHING_SET = re.compile(pat.MATCHING_SET_PATTERN)
 _MORE = re.compile(pat.MORE_PATTERN)
 _QUESTION = re.compile(pat.QUESTION_CUE)
 _SHOPPING = re.compile(pat.SHOPPING_CUE)
@@ -87,6 +88,8 @@ def _piece_route(text: str, refs: list[str], context: ChatContext) -> Route | No
     about_this = bool(_THIS_PIECE.search(text))
     focus = refs[:1] or ([context.focus_id] if context.focus_id else []) or (shown[:1] if len(shown) == 1 else [])
 
+    if _MATCHING_SET.search(text) and (refs or about_this or bool(focus)):
+        return Route("matching_set", product_ids=focus) if focus else Route("canned", reply=WHICH_ONE_REPLY)
     if _SIMILAR.search(text) and (refs or about_this or bool(focus)):
         return Route("similar", product_ids=focus) if focus else Route("canned", reply=WHICH_ONE_REPLY)
     if _COMPARE.search(text) and shown:

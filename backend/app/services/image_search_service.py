@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db import MongoDB
 from app.db.chroma.collections import ProductImagesCollection
 from app.models.product import Product
-from app.schemas.product import ImageMatch, ImageMatchGroup, ImageSearchResponse, SimilarProductsResponse
+from app.schemas.product import ImageMatch, ImageMatchGroup, ImageSearchResponse, MatchingSetGroup, MatchingSetResponse, SimilarProductsResponse
 from app.services.attribute_extraction import LOOK_PROMPTS, colours_from_cutout, look_from_image
 from app.services.product_service import ProductService
 from app.services.visual_rerank import query_attributes, rerank
@@ -15,6 +15,16 @@ from app.services.visual_rerank import query_attributes, rerank
 ALL_CATEGORIES = "all"
 MAX_GROUPS = 2
 GROUP_LIMIT = 6
+
+# Complementary categories shown as chips in "Complete the Set"
+_COMPLEMENTS: dict[str, list[str]] = {
+    "necklaces": ["Earrings", "Bangles", "Rings", "Bracelets"],
+    "earrings": ["Necklaces", "Bangles", "Rings", "Bracelets"],
+    "bangles": ["Earrings", "Necklaces", "Rings"],
+    "rings": ["Earrings", "Necklaces", "Bangles"],
+    "bracelets": ["Earrings", "Necklaces", "Bangles"],
+    "pendants": ["Earrings", "Necklaces"],
+}
 
 
 def _match(product: Product, similarity: float) -> ImageMatch:
@@ -104,6 +114,100 @@ class ImageSearchService:
             return SimilarProductsResponse(product_id=product_id, products=products)
         finally:
             await self._close(mongo, images)
+
+    async def matching_set(
+        self,
+        product_id: str,
+        *,
+        categories: list[str] | None = None,
+        limit: int = 6,
+    ) -> MatchingSetResponse | None:
+        """Pieces from other categories that complement a catalog product."""
+        images = self.images or ProductImagesCollection()
+        mongo = self.mongo or MongoDB()
+        try:
+            product = await mongo.get_product(product_id)
+            if product is None:
+                return None
+            ids, matrix, _ = await images.get_embeddings([product_id])
+            if not ids:
+                return MatchingSetResponse(product_id=product_id)
+            anchor_category = (product.category or "").strip().lower() or None
+            available = _COMPLEMENTS.get(anchor_category or "", [])
+            query = query_attributes(product.metal_colors, product.stone_colors, product.look)
+            groups = await self._matching_set_groups(
+                images, mongo, matrix[0].tolist(), query, available, categories or [], limit
+            )
+            return MatchingSetResponse(
+                product_id=product_id,
+                anchor_category=product.category,
+                available_categories=available,
+                groups=groups,
+            )
+        finally:
+            await self._close(mongo, images)
+
+    async def matching_set_from_image(
+        self,
+        image: bytes,
+        *,
+        categories: list[str] | None = None,
+        limit: int = 6,
+    ) -> MatchingSetResponse:
+        """Pieces from other categories that complement an uploaded photo."""
+        images = self.images or ProductImagesCollection()
+        mongo = self.mongo or MongoDB()
+        try:
+            agent = images.embedding_agent
+            cutout = await asyncio.to_thread(cut_out, agent.load_image(image))
+            embedding = (await agent.create_embeddings_from_images([cutout.image]))[0]
+
+            probability, detected = await agent.classify(embedding)
+            if probability < settings.image_jewellery_threshold:
+                return MatchingSetResponse(anchor_category=None, available_categories=[], groups=[])
+
+            scores = await agent.category_scores(embedding)
+            confidence = scores[detected]
+            anchor_category = detected if confidence >= settings.image_category_confidence else None
+
+            colours = colours_from_cutout(cutout) or {}
+            look = look_from_image((await agent.zero_shot(embedding, list(LOOK_PROMPTS.values())))[0])
+            query = query_attributes(colours.get("metal_colors", []), colours.get("stone_colors", []), look)
+
+            available = _COMPLEMENTS.get(anchor_category or "", list(_COMPLEMENTS.get(detected, [])))
+            groups = await self._matching_set_groups(
+                images, mongo, embedding, query, available, categories or [], limit
+            )
+            return MatchingSetResponse(
+                product_id=None,
+                anchor_category=anchor_category or detected,
+                available_categories=available,
+                groups=groups,
+            )
+        finally:
+            await self._close(mongo, images)
+
+    @staticmethod
+    async def _matching_set_groups(
+        images: "ProductImagesCollection",
+        mongo: "MongoDB",
+        embedding: list[float],
+        query: dict,
+        available: list[str],
+        requested: list[str],
+        limit: int,
+    ) -> list[MatchingSetGroup]:
+        """Return one group per requested category, ordered by available list."""
+        requested_lower = {c.strip().lower() for c in requested if c.strip()}
+        ordered = [c for c in available if c.lower() in requested_lower]
+        groups = []
+        for cat in ordered:
+            products = await ImageSearchService._ranked(
+                images, mongo, embedding, query, cat.lower(), limit, settings.image_min_similarity
+            )
+            if products:
+                groups.append(MatchingSetGroup(category=cat, products=products))
+        return groups
 
     @staticmethod
     async def _ranked(

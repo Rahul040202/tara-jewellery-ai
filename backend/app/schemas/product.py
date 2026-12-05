@@ -142,6 +142,18 @@ class SimilarProductsResponse(BaseModel):
     products: list[ImageMatch]
 
 
+class MatchingSetGroup(BaseModel):
+    category: str
+    products: list[ImageMatch]
+
+
+class MatchingSetResponse(BaseModel):
+    product_id: str | None = None
+    anchor_category: str | None = None
+    available_categories: list[str] = Field(default_factory=list)
+    groups: list[MatchingSetGroup] = Field(default_factory=list)
+
+
 class ProductSearchRequest(BaseModel):
     """The next page of a chat search: same text and filters, without the pieces already shown."""
 

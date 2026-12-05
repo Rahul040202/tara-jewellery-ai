@@ -323,6 +323,26 @@ h1, h2, h3, p { margin: 0; }
   transition: background .15s, color .15s;
 }
 .similar-btn:hover { background: var(--wash); color: var(--ink); }
+.set-btn {
+  height: 38px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: transparent;
+  color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.set-btn:hover { background: var(--wash); color: var(--ink); }
+
+/* Matching set section */
+.matching-set-section { margin-top: 20px; }
+.matching-set-title { font-size: 15px; font-weight: 700; color: var(--ink); margin: 0 0 10px; }
+.matching-set-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.matching-set-groups { display: flex; flex-direction: column; gap: 20px; }
+.matching-set-group {}
+.matching-set-group-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
+.matching-set-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.matching-set-row .product-card { flex: 0 0 220px; scroll-snap-align: start; }
+.image-set-cta { margin-top: 16px; display: flex; justify-content: center; }
+.btn-set-cta { height: 40px; padding: 0 20px; border: 1px solid var(--gold); border-radius: 12px; background: transparent; color: var(--gold); font-size: 14px; font-weight: 600; }
+.btn-set-cta:hover { background: var(--wash); }
 
 /* Featured piece: larger and horizontal on wide screens */
 @media (min-width: 700px) {
@@ -509,7 +529,7 @@ h1, h2, h3, p { margin: 0; }
   .product-info h3 { font-size: 20px; }
   .product-foot { flex-direction: column; align-items: stretch; gap: 10px; }
   .product-price { font-size: 17px; }
-  .details-btn, .similar-btn { flex: 1; }
+  .details-btn, .similar-btn, .set-btn { flex: 1; }
   .featured .product-info h3 { font-size: 26px; }
   .featured .product-foot { flex-direction: row; align-items: center; }
   .featured .details-btn { width: auto; }

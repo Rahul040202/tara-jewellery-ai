@@ -1119,5 +1119,37 @@
         "p9"
       ]
     }
+  },
+  {
+    "message": "what goes with this",
+    "route": "matching_set",
+    "context": {
+      "shown": true,
+      "focus": "p1"
+    },
+    "expect": {
+      "_ids": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "message": "complete the set",
+    "route": "matching_set",
+    "context": {
+      "shown": true,
+      "focus": "p1"
+    },
+    "expect": {
+      "_ids": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "message": "what goes with this",
+    "route": "ask",
+    "context": {},
+    "expect": {}
   }
 ]

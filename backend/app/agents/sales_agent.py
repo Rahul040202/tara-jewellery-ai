@@ -76,15 +76,18 @@ def _messages(
         catalog = "No matching catalog products were found."
     else:
         detailed_count = max(named_count, 1)
+        # The page badges the first card "Best match", so the reply must lead with the same piece
+        best = "" if named_count else "[Best match] "
         lines = [
-            f"{index}. {_describe(item, detailed=index <= detailed_count)}"
+            f"{index}. {best if index == 1 else ''}{_describe(item, detailed=index <= detailed_count)}"
             for index, item in enumerate(items, 1)
         ]
         heading = (
             f"The customer asked about product(s) 1-{named_count} by name; "
             "the rest are similar pieces."
             if named_count
-            else "Matching catalog products, best match first:"
+            else "Matching catalog products. Product 1 is the best match: the customer sees it first, "
+            "marked \"Best match\". Recommend product 1 first, by name; mention the others only as alternatives."
         )
         catalog = f"{heading}\n" + "\n".join(lines)
     earlier = ""

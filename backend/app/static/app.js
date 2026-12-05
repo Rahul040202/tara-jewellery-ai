@@ -69,6 +69,13 @@ function icon(name, className = 'icon') {
   return svg;
 }
 
+function iconButton(className, iconName, label) {
+  const btn = el('button', className);
+  btn.type = 'button';
+  btn.append(icon(iconName), el('span', '', label));
+  return btn;
+}
+
 const titleCase = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const productKey = p => String(p.product_id ?? p.name ?? '');
@@ -258,17 +265,16 @@ function renderProduct(product, { featured = false, badge = false, index = 0 } =
   if (tags.children.length) info.append(tags);
 
   const foot = el('div', 'product-foot');
-  const details = el('button', 'details-btn', 'View more');
-  details.type = 'button';
-  details.setAttribute('aria-label', `View details for ${product.name || 'this piece'}`);
-  const similar = el('button', 'similar-btn', 'Similar');
-  similar.type = 'button';
-  similar.setAttribute('aria-label', `Show pieces that look like ${product.name || 'this piece'}`);
+  const name = product.name || 'this piece';
+  const similar = iconButton('card-btn', 'i-similar', 'Similar');
+  similar.setAttribute('aria-label', `Show pieces that look like ${name}`);
   similar.addEventListener('click', event => { event.stopPropagation(); showSimilar(product); });
-  const setBtn = el('button', 'set-btn', 'Complete the Set');
-  setBtn.type = 'button';
-  setBtn.setAttribute('aria-label', `Complete the set with ${product.name || 'this piece'}`);
+  const setBtn = iconButton('card-btn set', 'i-set', 'Matching set');
+  setBtn.setAttribute('aria-label', `Show a matching set for ${name}`);
   setBtn.addEventListener('click', event => { event.stopPropagation(); showMatchingSet(product); });
+  // Details opens through the card's own click handler
+  const details = iconButton('card-btn details', 'i-eye', 'Details');
+  details.setAttribute('aria-label', `View details for ${name}`);
   const buttons = el('div', 'card-actions');
   buttons.append(similar, setBtn, details);
   foot.append(buildPrice(product, 'product-price'), buttons);
@@ -422,8 +428,7 @@ function renderDetail(product, back, state = {}) {
   else if (state.error) frag.append(el('p', 'detail-status', state.error));
 
   const actions = el('div', 'sheet-actions');
-  const ask = el('button', 'btn btn-primary', 'Ask about this piece');
-  ask.type = 'button';
+  const ask = iconButton('btn btn-primary', 'i-chat', 'Ask Tara about this');
   ask.addEventListener('click', () => { sheet.close(); sendMessage(`Tell me more about the ${name}.`, { interrupt: true }); });
 
   const save = el('button', 'btn');
@@ -433,12 +438,10 @@ function renderDetail(product, back, state = {}) {
   save.append(icon('i-heart', 'icon i-off'), icon('i-heart-fill', 'icon i-on'), el('span', 'save-label', saved.has(productKey(product)) ? 'Saved' : 'Save'));
   save.addEventListener('click', () => toggleSaved(product));
 
-  const similar = el('button', 'btn', 'Show similar');
-  similar.type = 'button';
+  const similar = iconButton('btn', 'i-similar', 'Similar');
   similar.addEventListener('click', () => { sheet.close(); showSimilar(product); });
 
-  const completeSet = el('button', 'btn', 'Complete the Set');
-  completeSet.type = 'button';
+  const completeSet = iconButton('btn set', 'i-set', 'Matching set');
   completeSet.addEventListener('click', () => { sheet.close(); showMatchingSet(product); });
 
   actions.append(ask, save, similar, completeSet);
@@ -512,19 +515,29 @@ function buildThinking(label = 'Looking through the collection…') {
   return node;
 }
 
+// The router reads these as a similar / matching-set request for the first card (chat_patterns)
+const FEATURE_FOLLOWUPS = [
+  ['i-similar', 'Similar to best match', 'Show me more like the first one'],
+  ['i-set', 'Matching set for best match', 'What goes with the first one?'],
+];
 // Each phrase is read as a change to the pieces on screen (chat_patterns.REFINEMENTS)
 const REFINEMENTS = [
-  ['More affordable', 'Show me more affordable options'],
-  ['More understated', 'Show me something more understated'],
-  ['A bolder statement', 'Show me something bolder'],
+  ['Lower price', 'Show me cheaper options'],
+  ['Lighter', 'Show me lighter pieces'],
+  ['Bigger', 'Show me bigger pieces'],
 ];
 
 function addFollowups(reply) {
   document.querySelectorAll('.followups').forEach(n => n.remove());
   const wrap = el('div', 'followups');
   wrap.setAttribute('role', 'group');
-  wrap.setAttribute('aria-label', 'Adjust these results');
-  wrap.append(el('span', 'followups-label', 'Adjust'));
+  wrap.setAttribute('aria-label', 'Next steps for these results');
+  wrap.append(el('span', 'followups-label', 'Try'));
+  FEATURE_FOLLOWUPS.forEach(([iconName, label, phrase]) => {
+    const chip = iconButton('chip chip-sm chip-feature', iconName, label);
+    chip.addEventListener('click', () => sendMessage(phrase, { display: label, interrupt: true }));
+    wrap.append(chip);
+  });
   REFINEMENTS.forEach(([label, phrase]) => {
     const chip = el('button', 'chip chip-sm', label);
     chip.type = 'button';
@@ -726,13 +739,13 @@ async function prepareImage(file) {
   return file;
 }
 
-function buildImageBubble(row) {
+function buildImageBubble(row, label = 'Find similar') {
   const bubble = $('.user-bubble', row.content);
   bubble.classList.add('image-bubble');
   const frame = el('div', 'image-placeholder');
   frame.append(icon('i-image'));
   const caption = el('span', 'image-caption');
-  caption.append(icon('i-camera'), document.createTextNode('Find pieces like this'));
+  caption.append(icon('i-camera'), document.createTextNode(label));
   bubble.append(frame, caption);
   return src => {
     const thumb = document.createElement('img');
@@ -779,7 +792,7 @@ async function searchByImage(file, category = null) {
     upload = await prepareImage(file);
   } catch (error) {
     showError(reply, userRow, '', error, {
-      retryWith: () => imageInput.click(),
+      retryWith: () => pickPhoto('similar'),
       title: 'I couldn’t open that photo.',
       retryLabel: 'Choose another photo',
     });
@@ -855,8 +868,7 @@ async function runImageSearch(file, view, category = null) {
     });
     if (data.is_jewellery !== false && (data.products || []).length > 0) {
       const ctaWrap = el('div', 'image-set-cta');
-      const ctaBtn = el('button', 'btn btn-set-cta', 'Complete the Look');
-      ctaBtn.type = 'button';
+      const ctaBtn = iconButton('btn btn-set-cta', 'i-set', 'Find a matching set');
       ctaBtn.addEventListener('click', () => showMatchingSetFromImage(file));
       ctaWrap.append(ctaBtn);
       view.results.append(ctaWrap);
@@ -880,7 +892,8 @@ async function showSimilar(product) {
   document.body.classList.add('has-chat');
   welcome.hidden = true;
 
-  addMessage('user', `Show pieces like the ${clean(product.name) || 'this piece'}`);
+  const name = clean(product.name);
+  addMessage('user', name ? `Similar to the ${name}` : 'Similar to this piece');
   const reply = addMessage('assistant');
   const id = ++requestId;
   controller = new AbortController();
@@ -912,7 +925,30 @@ async function showSimilar(product) {
   }
 }
 
-/* ---------- Matching set: "Complete the Look" ---------- */
+/* ---------- Matching set ---------- */
+
+/* Arrows that show a row scrolls sideways; each hides at its end of the row. */
+function withScrollArrows(row) {
+  const wrap = el('div', 'set-scroller');
+  const prev = el('button', 'scroll-btn prev');
+  const next = el('button', 'scroll-btn next');
+  prev.type = next.type = 'button';
+  prev.setAttribute('aria-label', 'Show previous pieces');
+  next.setAttribute('aria-label', 'Show more pieces');
+  prev.append(icon('i-back'));
+  next.append(icon('i-next'));
+  const page = direction => row.scrollBy({ left: direction * row.clientWidth, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  prev.addEventListener('click', () => page(-1));
+  next.addEventListener('click', () => page(1));
+  const update = () => {
+    prev.hidden = row.scrollLeft <= 4;
+    next.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+  };
+  row.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(row);
+  wrap.append(row, prev, next);
+  return wrap;
+}
 
 function renderMatchingSetGroups(container, groups) {
   container.replaceChildren();
@@ -921,7 +957,7 @@ function renderMatchingSetGroups(container, groups) {
     groupEl.append(el('h5', 'matching-set-group-label', titleCase(group.category) + ' to match'));
     const row = el('div', 'matching-set-row');
     (group.products || []).forEach((product, index) => row.append(renderProduct(product, { index })));
-    groupEl.append(row);
+    groupEl.append(withScrollArrows(row));
     container.append(groupEl);
   });
 }
@@ -991,7 +1027,9 @@ function showMatchingSetSection(container, response, fetchFn) {
     chipRow.append(chip);
   });
 
-  section.append(el('h4', 'matching-set-title', 'Complete the Look'), chipRow, groups);
+  section.append(el('h4', 'matching-set-title', 'Matching set'));
+  if (chipRow.children.length) section.append(el('p', 'matching-set-hint', 'Choose what to see:'), chipRow);
+  section.append(groups);
   container.append(section);
   scrollToBottom();
   return section;
@@ -1004,7 +1042,8 @@ async function showMatchingSet(product) {
   document.body.classList.add('has-chat');
   welcome.hidden = true;
 
-  addMessage('user', `Complete the set with the ${clean(product.name) || 'this piece'}`);
+  const name = clean(product.name);
+  addMessage('user', name ? `Matching set for the ${name}` : 'Matching set for this piece');
   const reply = addMessage('assistant');
   const id = ++requestId;
   controller = new AbortController();
@@ -1047,20 +1086,37 @@ async function showMatchingSet(product) {
   }
 }
 
-async function showMatchingSetFromImage(file) {
+async function showMatchingSetFromImage(photo) {
+  if (!photo) return;
   if (busy) controller?.abort();
   document.querySelectorAll('.followups').forEach(n => n.remove());
   document.body.classList.add('has-chat');
   welcome.hidden = true;
 
-  addMessage('user', 'Find pieces to complete this look');
+  const userRow = addMessage('user');
+  const showThumb = buildImageBubble(userRow, 'Find a matching set');
   const reply = addMessage('assistant');
-  const id = ++requestId;
-  controller = new AbortController();
-  const thinking = buildThinking('Finding pieces to complete the look…');
-  reply.content.append(thinking);
   pinned = true;
   scrollToBottom({ force: true, smooth: true });
+
+  let file;
+  try {
+    file = await prepareImage(photo);
+  } catch (error) {
+    showError(reply, userRow, '', error, {
+      retryWith: () => pickPhoto('set'),
+      title: 'I couldn’t open that photo.',
+      retryLabel: 'Choose another photo',
+    });
+    return;
+  }
+  showThumb(file);
+
+  const id = ++requestId;
+  controller = new AbortController();
+  const thinking = buildThinking('Finding pieces that match your photo…');
+  reply.content.append(thinking);
+  scrollToBottom();
   setBusy(true);
 
   try {
@@ -1150,12 +1206,27 @@ form.addEventListener('submit', event => {
 document.addEventListener('click', event => {
   const chip = event.target.closest('[data-prompt]');
   if (chip) sendMessage(chip.dataset.prompt, { interrupt: true });
+  const photo = event.target.closest('[data-photo]');
+  if (photo) pickPhoto(photo.dataset.photo);
+  if (event.target.closest('[data-focus-prompt]')) input.focus();
 });
+
+// The same file input serves "Find similar" and "Matching set"
+let photoMode = 'similar';
+function pickPhoto(mode) {
+  photoMode = mode;
+  imageInput.click();
+}
+// The composer camera always means "Find similar", even after a cancelled "Matching set" pick
+$('.photo-btn').addEventListener('click', () => { photoMode = 'similar'; });
 
 imageInput.addEventListener('change', () => {
   const file = imageInput.files[0];
   imageInput.value = '';  // picking the same photo again still fires change
-  searchByImage(file);
+  const mode = photoMode;
+  photoMode = 'similar';
+  if (mode === 'set') showMatchingSetFromImage(file);
+  else searchByImage(file);
 });
 
 $('#new-chat').addEventListener('click', resetChat);

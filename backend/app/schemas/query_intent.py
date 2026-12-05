@@ -16,10 +16,10 @@ from app.constants.catalog import (
     CATEGORIES,
     GEMSTONES,
     LOOKS,
-    METAL_COLORS,
+    METAL_COLOURS,
     METAL_PURITIES,
     METALS,
-    STONE_COLORS,
+    STONE_COLOURS,
     STONE_TYPES,
     TARGET_GENDERS,
 )
@@ -36,9 +36,9 @@ TargetGender = Literal[*TARGET_GENDERS]
 Metal = Literal[*METALS]
 MetalPurity = Literal[*METAL_PURITIES]
 Gemstone = Literal[*GEMSTONES]
-MetalColor = Literal[*METAL_COLORS]
+MetalColour = Literal[*METAL_COLOURS]
 StoneType = Literal[*STONE_TYPES]
-StoneColor = Literal[*STONE_COLORS]
+StoneColour = Literal[*STONE_COLOURS]
 Look = Literal[*LOOKS]
 Sort = Literal["price_asc", "price_desc", "weight_asc", "weight_desc"]
 Clearable = Literal["price", "category", "gender", "metal", "stones", "all"]
@@ -47,8 +47,8 @@ _CLEARS = {
     "price": ("min_price", "max_price"),
     "category": ("category", "categories"),
     "gender": ("target_gender",),
-    "metal": ("metal_purity", "metal_colors"),
-    "stones": ("gemstones", "stone_types", "stone_colors", "exclude_gemstones"),
+    "metal": ("metal_purity", "metal_colours"),
+    "stones": ("gemstones", "stone_types", "stone_colours", "exclude_gemstones"),
 }
 # A shopper asking for men's or women's pieces will take unisex ones too
 _WITH_UNISEX = {"Men", "Women"}
@@ -89,7 +89,7 @@ class QueryIntent(BaseModel):
     target_gender: TargetGender | None = Field(
         default=None, description="Intended wearer"
     )
-    metal: Metal | None = Field(default=None, description="Metal type or color")
+    metal: Metal | None = Field(default=None, description="Metal type or colour")
     metal_purity: MetalPurity | None = Field(default=None, description="Metal purity")
     gemstones: list[Gemstone] = Field(default_factory=list)
     styles: list[str] = Field(default_factory=list)
@@ -99,9 +99,9 @@ class QueryIntent(BaseModel):
     categories: list[ProductCategory] = Field(
         default_factory=list, description="Several categories, any of them (e.g. earrings and necklaces)"
     )
-    metal_colors: list[MetalColor] = Field(default_factory=list, description="Gold colour, any of them")
+    metal_colours: list[MetalColour] = Field(default_factory=list, description="Gold colour, any of them")
     stone_types: list[StoneType] = Field(default_factory=list, description="Named stones, any of them")
-    stone_colors: list[StoneColor] = Field(default_factory=list, description="Stone colours, any of them")
+    stone_colours: list[StoneColour] = Field(default_factory=list, description="Stone colours, any of them")
     look: Look | None = Field(default=None, description="Traditional or modern design")
     min_weight: float | None = Field(default=None, ge=0, description="Grams")
     max_weight: float | None = Field(default=None, ge=0, description="Grams")
@@ -251,7 +251,7 @@ class QueryIntent(BaseModel):
             for value in getattr(self, field):
                 conditions.append({field: {"$contains": value}})
         # ...while several colours or stones mean any of them
-        for field in ("metal_colors", "stone_types", "stone_colors"):
+        for field in ("metal_colours", "stone_types", "stone_colours"):
             options = [{field: {"$contains": value}} for value in getattr(self, field)]
             if options:
                 conditions.append(options[0] if len(options) == 1 else {"$or": options})
@@ -289,7 +289,7 @@ class QueryIntent(BaseModel):
             actual = {value.casefold() for value in getattr(product, field, [])}
             if any(value.casefold() not in actual for value in getattr(self, field)):
                 return False
-        for field in ("metal_colors", "stone_types", "stone_colors"):
+        for field in ("metal_colours", "stone_types", "stone_colours"):
             wanted = getattr(self, field)
             if wanted and not set(wanted) & set(getattr(product, field, [])):
                 return False

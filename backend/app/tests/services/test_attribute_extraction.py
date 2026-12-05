@@ -9,7 +9,7 @@ from app.services.attribute_extraction import (
     fill_from_image,
     from_text,
     look_from_image,
-    metal_colors_from_text,
+    metal_colours_from_text,
     stones_from_text,
 )
 
@@ -29,8 +29,8 @@ def product(**values) -> Product:
         ("22 karat gold", []),
     ],
 )
-def test_metal_colors_from_text(text, expected):
-    assert metal_colors_from_text(text) == expected
+def test_metal_colours_from_text(text, expected):
+    assert metal_colours_from_text(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_busy_background_has_no_mask():
 def test_colours_from_pixels(piece, stone, metal, stones):
     image = studio_shot(piece, stone)
     found = colours_from_pixels(image, plain_background_mask(image))
-    assert found == {"metal_colors": metal, "stone_colors": stones}
+    assert found == {"metal_colours": metal, "stone_colours": stones}
 
 
 def test_look_from_image_needs_confidence():
@@ -101,15 +101,15 @@ def test_look_from_image_needs_confidence():
 
 def test_fill_from_image_only_fills_gaps():
     item = product(gemstones=["Stone"])
-    found = {"metal_colors": ["rose"], "stone_types": [], "stone_colors": [], "look": None}
+    found = {"metal_colours": ["rose"], "stone_types": [], "stone_colours": [], "look": None}
     sources = fill_from_image(
-        item, found, {"metal_colors": ["yellow"], "stone_colors": ["red"]}, np.array([0.95, 0.05])
+        item, found, {"metal_colours": ["yellow"], "stone_colours": ["red"]}, np.array([0.95, 0.05])
     )
-    assert found == {"metal_colors": ["rose"], "stone_types": [], "stone_colors": ["red"], "look": "traditional"}
-    assert sources == {"metal_colors": "text", "stone_colors": "image", "look": "image"}
+    assert found == {"metal_colours": ["rose"], "stone_types": [], "stone_colours": ["red"], "look": "traditional"}
+    assert sources == {"metal_colours": "text", "stone_colours": "image", "look": "image"}
 
 
 def test_fill_from_image_skips_stone_colour_without_stones():
-    found = {"metal_colors": [], "stone_types": [], "stone_colors": [], "look": None}
-    fill_from_image(product(gemstones=[]), found, {"metal_colors": [], "stone_colors": ["red"]}, None)
-    assert found["stone_colors"] == []
+    found = {"metal_colours": [], "stone_types": [], "stone_colours": [], "look": None}
+    fill_from_image(product(gemstones=[]), found, {"metal_colours": [], "stone_colours": ["red"]}, None)
+    assert found["stone_colours"] == []

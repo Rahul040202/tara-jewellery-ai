@@ -10,9 +10,9 @@ from app.db.chroma.collections import ProductImagesCollection
 from app.models.product import Product
 
 
-def jpeg_bytes(color=(200, 160, 40)) -> bytes:
+def jpeg_bytes(colour=(200, 160, 40)) -> bytes:
     buffer = BytesIO()
-    Image.new("RGB", (32, 32), color).save(buffer, format="JPEG")
+    Image.new("RGB", (32, 32), colour).save(buffer, format="JPEG")
     return buffer.getvalue()
 
 
@@ -93,10 +93,10 @@ async def test_delete_products_only_deletes_existing(collection):
 
 def test_metadata_keeps_attributes_and_skips_empty_lists():
     product = Product(
-        product_id="ring-1", category="Rings", metal_colors=["rose"], stone_colors=[], look="modern"
+        product_id="ring-1", category="Rings", metal_colours=["rose"], stone_colours=[], look="modern"
     )
     assert ProductImagesCollection._metadata(product) == {
-        "category": "rings", "metal_colors": ["rose"], "look": "modern"
+        "category": "rings", "metal_colours": ["rose"], "look": "modern"
     }
 
 

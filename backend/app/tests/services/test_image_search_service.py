@@ -76,16 +76,16 @@ async def test_search_all_categories_has_no_filter(service):
 async def test_search_reranks_by_metal_colour(service, monkeypatch):
     from app.services import image_search_service as module
 
-    monkeypatch.setattr(module, "colours_from_cutout", lambda cutout: {"metal_colors": ["rose"], "stone_colors": []})
+    monkeypatch.setattr(module, "colours_from_cutout", lambda cutout: {"metal_colours": ["rose"], "stone_colours": []})
     service.images.search_by_embedding.return_value = [("yellow", 0.90), ("rose", 0.88)]
     service.mongo.get_products_by_ids.side_effect = lambda ids: [
-        Product(product_id=pid, category="Rings", metal_colors=[pid]) for pid in ids
+        Product(product_id=pid, category="Rings", metal_colours=[pid]) for pid in ids
     ]
 
     result = await service.search(b"img", min_similarity=0)
 
     assert [p.product_id for p in result.products] == ["rose", "yellow"]
-    assert result.attributes == {"metal_colors": ["rose"]}
+    assert result.attributes == {"metal_colours": ["rose"]}
 
 
 @pytest.mark.asyncio

@@ -22,9 +22,9 @@ class ProductSchema(BaseModel):
     size: str | None = None
     weight_grams: float | None = None
     description: str | None = None
-    metal_colors: list[str] = Field(default_factory=list)
+    metal_colours: list[str] = Field(default_factory=list)
     stone_types: list[str] = Field(default_factory=list)
-    stone_colors: list[str] = Field(default_factory=list)
+    stone_colours: list[str] = Field(default_factory=list)
     look: str | None = None
 
 
@@ -58,9 +58,9 @@ class ProductUpdateRequest(BaseModel):
     size: str | None = None
     weight_grams: float | None = None
     description: str | None = None
-    metal_colors: list[str] | None = None
+    metal_colours: list[str] | None = None
     stone_types: list[str] | None = None
-    stone_colors: list[str] | None = None
+    stone_colours: list[str] | None = None
     look: str | None = None
 
 

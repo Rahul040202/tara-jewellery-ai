@@ -209,8 +209,8 @@ def _relaxation_stages(intent: QueryIntent | None) -> list[tuple[QueryIntent | N
     steps = (
         ("style", {"styles": [], "occasion": [], "look": None}),
         # A named stone falls back to any coloured stone
-        ("stone", {"stone_types": [], "stone_colors": [], "gemstones": _with_stone(intent)}),
-        ("gold colour", {"metal_colors": []}),
+        ("stone", {"stone_types": [], "stone_colours": [], "gemstones": _with_stone(intent)}),
+        ("gold colour", {"metal_colours": []}),
     )
     current, dropped = intent, []
     for name, update in steps:
@@ -224,7 +224,7 @@ def _relaxation_stages(intent: QueryIntent | None) -> list[tuple[QueryIntent | N
 
 
 def _with_stone(intent: QueryIntent) -> list[str]:
-    if intent.stone_types or intent.stone_colors:
+    if intent.stone_types or intent.stone_colours:
         return list(dict.fromkeys([*intent.gemstones, "Stone"]))
     return list(intent.gemstones)
 

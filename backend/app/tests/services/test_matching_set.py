@@ -27,7 +27,7 @@ def service():
     svc.images.search_by_embedding.return_value = [
         ("er-1", 0.92), ("er-2", 0.85), ("bng-1", 0.80),
     ]
-    svc.mongo.get_product.return_value = _product("nk-1", "Necklaces", metal_colors=["yellow"], look="traditional")
+    svc.mongo.get_product.return_value = _product("nk-1", "Necklaces", metal_colours=["yellow"], look="traditional")
     svc.mongo.get_products_by_ids.side_effect = lambda ids: [
         _product(pid, "Earrings" if pid.startswith("er") else "Bangles") for pid in ids
     ]

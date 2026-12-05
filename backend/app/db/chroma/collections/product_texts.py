@@ -11,7 +11,7 @@ from app.models.product import Product
 
 COLLECTION_NAME = "product_texts"
 _PRODUCT_FIELDS = set(Product.model_fields)
-_LIST_FIELDS = ("gemstones", "styles", "occasion", "metal_colors", "stone_types", "stone_colors")
+_LIST_FIELDS = ("gemstones", "styles", "occasion", "metal_colours", "stone_types", "stone_colours")
 
 
 class ProductTextsCollection(ChromaCollectionBase):

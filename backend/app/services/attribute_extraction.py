@@ -51,7 +51,7 @@ def _text(product: Product) -> str:
     return f"{product.name or ''} {product.description or ''}".casefold()
 
 
-def metal_colors_from_text(text: str) -> list[str]:
+def metal_colours_from_text(text: str) -> list[str]:
     found = set()
     for phrase in _METAL.findall(text):
         found.update("rose" if tone == "pink" else tone for tone in _TONES.findall(phrase))
@@ -87,11 +87,11 @@ def look_from_text(product: Product, text: str) -> str | None:
 
 def from_text(product: Product) -> dict:
     text = _text(product)
-    stone_types, stone_colors = stones_from_text(text, product.gemstones)
+    stone_types, stone_colours = stones_from_text(text, product.gemstones)
     return {
-        "metal_colors": metal_colors_from_text(text),
+        "metal_colours": metal_colours_from_text(text),
         "stone_types": stone_types,
-        "stone_colors": stone_colors,
+        "stone_colours": stone_colours,
         "look": look_from_text(product, text),
     }
 
@@ -100,11 +100,11 @@ def colours_from_pixels(image: Image.Image, mask: np.ndarray) -> dict:
     """Metal colour from the gold pixels' hue, stone colour from the largest saturated non-gold area."""
     hsv = np.asarray(image.convert("HSV"), dtype=np.float32) / 255
     hue, sat, val = hsv[..., 0] * 360, hsv[..., 1], hsv[..., 2]
-    found = {"metal_colors": [], "stone_colors": []}
+    found = {"metal_colours": [], "stone_colours": []}
 
     gold = mask & (sat > 0.18) & (val > 0.35) & (hue >= 5) & (hue <= 60)
     if gold.sum() >= 50:
-        found["metal_colors"] = ["rose" if np.median(hue[gold]) < ROSE_MAX_HUE else "yellow"]
+        found["metal_colours"] = ["rose" if np.median(hue[gold]) < ROSE_MAX_HUE else "yellow"]
 
     vivid = mask & (sat > 0.45) & (val > 0.2) & ~((hue >= GOLD_HUES[0]) & (hue <= GOLD_HUES[1]))
     shares = {
@@ -113,7 +113,7 @@ def colours_from_pixels(image: Image.Image, mask: np.ndarray) -> dict:
     }
     colour, share = max(shares.items(), key=lambda item: item[1])
     if share >= MIN_STONE_SHARE:
-        found["stone_colors"] = [colour]
+        found["stone_colours"] = [colour]
     return found
 
 
@@ -140,7 +140,7 @@ def fill_from_image(
     from_image = dict(pixel_colours or {})
     # Stone colour only for pieces listed with coloured stones
     if "Stone" not in product.gemstones:
-        from_image.pop("stone_colors", None)
+        from_image.pop("stone_colours", None)
     if look_probabilities is not None:
         from_image["look"] = look_from_image(look_probabilities)
     for field, value in from_image.items():

@@ -102,7 +102,7 @@ def unavailable_reply(names: list[str]) -> str:
 def _facts(product: Product, fields: list[str]) -> str:
     """Answers to spec questions, straight from the catalog record."""
     name = (product.name or "This piece").strip()
-    gold = " and ".join(product.metal_colors)
+    gold = " and ".join(product.metal_colours)
     metal = " ".join(filter(None, [product.metal_purity, gold, (product.metal or "gold").lower()]))
     stones = product.stone_types or [g.lower() for g in product.gemstones]
     answers = {
@@ -178,8 +178,8 @@ class ChatService:
                 logger.exception("Intent extraction failed; using the rules")
         previous = QueryIntent.from_filters(context.filters) if context is not None else conversation_intent(history)
         intent = intent.merged_with(previous)
-        if {"silver", "platinum"} & set(intent.unavailable) and not intent.metal_colors:
-            intent = intent.model_copy(update={"metal_colors": ["white"]})
+        if {"silver", "platinum"} & set(intent.unavailable) and not intent.metal_colours:
+            intent = intent.model_copy(update={"metal_colours": ["white"]})
         return intent
 
     async def _search(self, message: str, decision: Route, history: list[str], context: ChatContext | None):

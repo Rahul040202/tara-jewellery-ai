@@ -211,7 +211,7 @@
     "route": "search",
     "expect": {
       "category": "Earrings",
-      "metal_colors": [
+      "metal_colours": [
         "white"
       ],
       "unavailable": []
@@ -392,7 +392,7 @@
     "route": "search",
     "expect": {
       "category": "Rings",
-      "metal_colors": [
+      "metal_colours": [
         "rose"
       ]
     }
@@ -402,7 +402,7 @@
     "route": "search",
     "expect": {
       "category": "Bracelets",
-      "metal_colors": [
+      "metal_colours": [
         "rose"
       ]
     }
@@ -412,7 +412,7 @@
     "route": "search",
     "expect": {
       "category": "Pendants",
-      "metal_colors": [
+      "metal_colours": [
         "white",
         "yellow"
       ]
@@ -423,7 +423,7 @@
     "route": "search",
     "expect": {
       "category": "Earrings",
-      "metal_colors": [
+      "metal_colours": [
         "rose"
       ]
     }
@@ -433,7 +433,7 @@
     "route": "search",
     "expect": {
       "category": "Bangles",
-      "metal_colors": [
+      "metal_colours": [
         "yellow"
       ]
     }
@@ -476,7 +476,7 @@
     "route": "search",
     "expect": {
       "category": "Earrings",
-      "stone_colors": [
+      "stone_colours": [
         "red",
         "pink"
       ],
@@ -488,7 +488,7 @@
     "route": "search",
     "expect": {
       "category": "Earrings",
-      "stone_colors": [
+      "stone_colours": [
         "green"
       ]
     }
@@ -498,7 +498,7 @@
     "route": "search",
     "expect": {
       "category": "Rings",
-      "stone_colors": [
+      "stone_colours": [
         "blue"
       ]
     }
@@ -560,7 +560,7 @@
     "route": "search",
     "expect": {
       "category": "Pendants",
-      "stone_colors": [
+      "stone_colours": [
         "multi"
       ]
     }
@@ -1074,7 +1074,7 @@
       "shown": true
     },
     "expect": {
-      "metal_colors": [
+      "metal_colours": [
         "rose"
       ]
     }

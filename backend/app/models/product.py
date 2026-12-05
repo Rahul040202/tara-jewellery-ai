@@ -22,9 +22,9 @@ class Product(BaseModel):
     image_url: str | None = None
     description: str | None = None
     # Filled by app/scripts/enrich_products.py
-    metal_colors: list[str] = Field(default_factory=list)
+    metal_colours: list[str] = Field(default_factory=list)
     stone_types: list[str] = Field(default_factory=list)
-    stone_colors: list[str] = Field(default_factory=list)
+    stone_colours: list[str] = Field(default_factory=list)
     look: str | None = None
     # Which extractor set each attribute: "text" or "image"
     attribute_sources: dict[str, str] = Field(default_factory=dict)

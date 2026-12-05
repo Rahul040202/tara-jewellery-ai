@@ -7,13 +7,13 @@ METAL_PURITIES = ("9K", "14K", "18K", "22K")
 GEMSTONES = ("Diamond", "Stone")
 
 # Extracted attributes (app/services/attribute_extraction.py)
-METAL_COLORS = ("yellow", "rose", "white")
+METAL_COLOURS = ("yellow", "rose", "white")
 STONE_TYPES = (
     "diamond", "cubic zirconia", "ruby", "emerald", "sapphire", "pearl", "amethyst", "onyx",
     "tourmaline", "citrine", "coral", "turquoise", "tanzanite", "topaz", "garnet", "opal",
     "peridot", "spinel", "lapis", "navratna", "enamel",
 )
-STONE_COLORS = ("white", "red", "pink", "green", "blue", "purple", "black", "yellow", "multi")
+STONE_COLOURS = ("white", "red", "pink", "green", "blue", "purple", "black", "yellow", "multi")
 LOOKS = ("traditional", "modern")
 
 # pattern -> (stone type, its usual colour)

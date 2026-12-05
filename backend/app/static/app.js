@@ -79,7 +79,7 @@ function iconButton(className, iconName, label) {
 const titleCase = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const productKey = p => String(p.product_id ?? p.name ?? '');
-const metalColours = p => (p.metal_colors || []).map(titleCase).join(' & ');
+const metalColours = p => (p.metal_colours || []).map(titleCase).join(' & ');
 const metalLine = p => [p.metal_purity, metalColours(p), p.metal].filter(Boolean).join(' ') || titleCase(p.category) || 'Fine jewellery';
 
 function formatPrice(price) {
@@ -95,28 +95,28 @@ function imageFor(product) {
   return url ? url.replace('http://localhost:8000', API_URL) : '';
 }
 
-const GEM_COLORS = {
+const GEM_COLOURS = {
   sapphire: '#1F3F9E', ruby: '#B3122A', emerald: '#0E7A3E', diamond: '#BFD3E6',
   amethyst: '#7B4BB0', pearl: '#E6DFCF', topaz: '#E3A72F', garnet: '#7F1020',
   opal: '#B9D8E8', turquoise: '#3BB5A9', aquamarine: '#7FD1D6', tanzanite: '#4B4FB3',
 };
-function gemColor(name) {
+function gemColour(name) {
   const n = String(name).toLowerCase();
-  const hit = Object.keys(GEM_COLORS).find(key => n.includes(key));
-  return hit ? GEM_COLORS[hit] : '#C29B2E';
+  const hit = Object.keys(GEM_COLOURS).find(key => n.includes(key));
+  return hit ? GEM_COLOURS[hit] : '#C29B2E';
 }
 
 function gemTag(name) {
   const tag = el('span', 'tag');
   const dot = el('i', 'gem-dot');
-  dot.style.setProperty('--gem', gemColor(name));
+  dot.style.setProperty('--gem', gemColour(name));
   tag.append(dot, document.createTextNode(titleCase(String(name))));
   return tag;
 }
 
 /* ---------- Saved pieces (kept in this browser) ---------- */
 
-const SNAPSHOT_FIELDS = ['product_id', 'name', 'category', 'metal', 'metal_purity', 'metal_colors', 'price', 'gemstones', 'stone_types', 'styles', 'description', 'image_url'];
+const SNAPSHOT_FIELDS = ['product_id', 'name', 'category', 'metal', 'metal_purity', 'metal_colours', 'price', 'gemstones', 'stone_types', 'styles', 'description', 'image_url'];
 function snapshot(product) {
   const out = {};
   SNAPSHOT_FIELDS.forEach(f => { if (product[f] != null) out[f] = product[f]; });
@@ -757,8 +757,8 @@ function buildImageBubble(row, label = 'Find similar') {
 
 function describeLook(attributes = {}) {
   const look = (attributes.look || [])[0];
-  const metal = (attributes.metal_colors || [])[0];
-  const stones = (attributes.stone_colors || [])[0];
+  const metal = (attributes.metal_colours || [])[0];
+  const stones = (attributes.stone_colours || [])[0];
   const words = [look, metal && `${metal}-gold`].filter(Boolean).join(' ');
   return { words, stones: stones ? ` with ${stones} stones` : '' };
 }

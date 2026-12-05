@@ -23,7 +23,7 @@ from app.db.chroma.collections import ProductImagesCollection
 from app.models.product import Product
 from app.services.attribute_extraction import LOOK_PROMPTS, colours_from_cutout, fill_from_image, from_text
 
-FIELDS = ("metal_colors", "stone_types", "stone_colors", "look")
+FIELDS = ("metal_colours", "stone_types", "stone_colours", "look")
 
 
 async def look_probabilities(images: ProductImagesCollection) -> dict[str, np.ndarray]:

@@ -75,7 +75,7 @@ class ImageSearchService:
 
             colours = colours_from_cutout(cutout) or {}
             look = look_from_image((await agent.zero_shot(embedding, list(LOOK_PROMPTS.values())))[0])
-            query = query_attributes(colours.get("metal_colors", []), colours.get("stone_colors", []), look)
+            query = query_attributes(colours.get("metal_colours", []), colours.get("stone_colours", []), look)
 
             products = await self._ranked(images, mongo, embedding, query, applied, limit, threshold)
             groups = await self._piece_groups(
@@ -105,7 +105,7 @@ class ImageSearchService:
             ids, matrix, _ = await images.get_embeddings([product_id])
             if not ids:
                 return SimilarProductsResponse(product_id=product_id, products=[])
-            query = query_attributes(product.metal_colors, product.stone_colors, product.look)
+            query = query_attributes(product.metal_colours, product.stone_colours, product.look)
             category = (product.category or "").strip().lower() or None
             products = await self._ranked(
                 images, mongo, matrix[0].tolist(), query, category, limit, settings.image_min_similarity,
@@ -134,7 +134,7 @@ class ImageSearchService:
                 return MatchingSetResponse(product_id=product_id)
             anchor_category = (product.category or "").strip().lower() or None
             available = _COMPLEMENTS.get(anchor_category or "", [])
-            query = query_attributes(product.metal_colors, product.stone_colors, product.look)
+            query = query_attributes(product.metal_colours, product.stone_colours, product.look)
             groups = await self._matching_set_groups(
                 images, mongo, matrix[0].tolist(), query, available, categories or [], limit
             )
@@ -172,7 +172,7 @@ class ImageSearchService:
 
             colours = colours_from_cutout(cutout) or {}
             look = look_from_image((await agent.zero_shot(embedding, list(LOOK_PROMPTS.values())))[0])
-            query = query_attributes(colours.get("metal_colors", []), colours.get("stone_colors", []), look)
+            query = query_attributes(colours.get("metal_colours", []), colours.get("stone_colours", []), look)
 
             available = _COMPLEMENTS.get(anchor_category or "", list(_COMPLEMENTS.get(detected, [])))
             groups = await self._matching_set_groups(

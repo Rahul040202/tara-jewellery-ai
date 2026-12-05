@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 COLLECTION_NAME = "product_images"
 _METADATA_FIELDS = (
     "category", "metal", "metal_purity", "target_gender", "price",
-    "metal_colors", "stone_types", "stone_colors", "look",
+    "metal_colours", "stone_types", "stone_colours", "look",
 )
 
 

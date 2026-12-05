@@ -20,29 +20,29 @@ def agreement(query: set[str], candidate: set[str]) -> int:
 
 def product_attributes(product: Product) -> dict[str, set[str]]:
     return {
-        "metal_colors": set(product.metal_colors),
-        "stone_colors": _colours(product.stone_colors),
+        "metal_colours": set(product.metal_colours),
+        "stone_colours": _colours(product.stone_colours),
         "look": {product.look} if product.look else set(),
     }
 
 
-def query_attributes(metal_colors=(), stone_colors=(), look: str | None = None) -> dict[str, set[str]]:
+def query_attributes(metal_colours=(), stone_colours=(), look: str | None = None) -> dict[str, set[str]]:
     return {
-        "metal_colors": set(metal_colors),
-        "stone_colors": _colours(list(stone_colors)),
+        "metal_colours": set(metal_colours),
+        "stone_colours": _colours(list(stone_colours)),
         "look": {look} if look else set(),
     }
 
 
 def score(similarity: float, query: dict[str, set[str]], product: Product) -> float:
     found = product_attributes(product)
-    stones = agreement(query["stone_colors"], found["stone_colors"])
+    stones = agreement(query["stone_colours"], found["stone_colours"])
     # Coloured stones in the query and none on a plain piece is a clash too
-    if query["stone_colors"] and not product.gemstones:
+    if query["stone_colours"] and not product.gemstones:
         stones = -1
     return (
         similarity
-        + settings.image_rerank_metal * agreement(query["metal_colors"], found["metal_colors"])
+        + settings.image_rerank_metal * agreement(query["metal_colours"], found["metal_colours"])
         + settings.image_rerank_stone * stones
         + settings.image_rerank_look * agreement(query["look"], found["look"])
     )

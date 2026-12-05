@@ -60,16 +60,16 @@ async def main() -> None:
             continue
         original.thumbnail((256, 256))
         shoot = "studio" if plain_background_mask(original) is not None else "lifestyle"
-        if len(text["metal_colors"]) == 1 and found["metal_colors"]:
-            pairs[shoot]["metal"].append((set(text["metal_colors"]), found["metal_colors"][0]))
+        if len(text["metal_colours"]) == 1 and found["metal_colours"]:
+            pairs[shoot]["metal"].append((set(text["metal_colours"]), found["metal_colours"][0]))
         # Rubies photograph pink, so a red guess counts for pink stones too
-        truth = set(text["stone_colors"]) - {"white"}
+        truth = set(text["stone_colours"]) - {"white"}
         truth |= {"red"} if "pink" in truth else set()
-        if "Stone" in product.gemstones and truth and found["stone_colors"]:
-            pairs[shoot]["stone"].append((truth, found["stone_colors"][0]))
+        if "Stone" in product.gemstones and truth and found["stone_colours"]:
+            pairs[shoot]["stone"].append((truth, found["stone_colours"][0]))
         if not product.gemstones:
             plain += 1
-            plain_with_colour += bool(found["stone_colors"])
+            plain_with_colour += bool(found["stone_colours"])
 
     for shoot, found in pairs.items():
         print(f"{shoot}: metal colour, {len(found['metal'])} labelled: {precision_table(found['metal'])}")

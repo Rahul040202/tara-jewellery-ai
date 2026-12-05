@@ -34,12 +34,12 @@ def _describe(product: Mapping[str, Any], *, detailed: bool) -> str:
     )
     if metal:
         parts.append(f"metal: {metal}")
-    if product.get("metal_colors"):
-        parts.append(f"gold colour: {', '.join(product['metal_colors'])}")
+    if product.get("metal_colours"):
+        parts.append(f"gold colour: {', '.join(product['metal_colours'])}")
     stones = product.get("stone_types") or product.get("gemstones")
     if stones:
         parts.append(f"stones: {', '.join(map(str, stones))}")
-    for field in ("stone_colors", "look", "styles", "occasion") if detailed else ("look",):
+    for field in ("stone_colours", "look", "styles", "occasion") if detailed else ("look",):
         value = product.get(field)
         if value:
             parts.append(f"{field.replace('_', ' ')}: {', '.join(map(str, value)) if isinstance(value, list) else value}")

@@ -177,7 +177,7 @@ async def test_context_filters_win_over_history(monkeypatch):
     await _collect("in rose gold", ["gold bangles for women"], context)
 
     intent = search.search.await_args.kwargs["intent"]
-    assert intent == QueryIntent(category="Rings", max_price=30000, metal="Gold", metal_colors=["rose"])
+    assert intent == QueryIntent(category="Rings", max_price=30000, metal="Gold", metal_colours=["rose"])
 
 
 @pytest.mark.asyncio
@@ -260,7 +260,7 @@ async def test_unavailable_metal_shows_white_gold_with_a_note(monkeypatch):
 
     events = await _collect("silver earrings")
 
-    assert search.search.await_args.kwargs["intent"].metal_colors == ["white"]
+    assert search.search.await_args.kwargs["intent"].metal_colours == ["white"]
     tokens = [event["content"] for event in events if event["type"] == "token"]
     assert "no silver here" in tokens[0] and "white gold" in tokens[0]
 
@@ -317,7 +317,7 @@ async def test_show_more_says_when_nothing_is_left(monkeypatch):
 @pytest.mark.asyncio
 async def test_spec_question_about_a_shown_piece_is_answered_from_the_record(monkeypatch):
     piece = Product(product_id="r-2", name="Zen Ring", price=45210, weight_grams=3.2, metal_purity="18K", metal="Gold",
-                    metal_colors=["rose"])
+                    metal_colours=["rose"])
     search = _search_mock([])
     search.get_products.return_value = [piece]
     monkeypatch.setattr(chat_module, "search_service", search)

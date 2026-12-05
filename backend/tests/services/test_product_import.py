@@ -9,7 +9,12 @@ from openpyxl import Workbook
 
 from app.core.exceptions import InvalidInputError
 from app.db.image_store import ImageStore
-from app.domain.product_validation import normalize_category, prepare_product, validate_product_id
+from app.domain.product_validation import (
+    canonical_category,
+    normalize_category,
+    prepare_product,
+    validate_product_id,
+)
 from app.schemas.product import ProductCreateRequest
 from app.services.product_import import parse_workbook, save_images
 
@@ -48,8 +53,14 @@ def test_normalizes_category_and_lists_allowed_values():
     assert "rings" in error.value.detail["allowed"]
 
 
-def test_prepare_product_lowercases_category():
-    assert prepare_product(product(category="Earrings")).category == "earrings"
+def test_canonical_category_matches_the_catalog_spelling():
+    assert canonical_category(" rINGS ") == "Rings"
+    with pytest.raises(InvalidInputError):
+        canonical_category("anklets")
+
+
+def test_prepare_product_stores_the_catalog_spelling():
+    assert prepare_product(product(category="earrings")).category == "Earrings"
 
 
 def test_image_store_paths_and_round_trip(tmp_path):
@@ -122,3 +133,22 @@ def test_invalid_input_becomes_422():
     app.dependency_overrides.clear()
     assert response.status_code == 422
     assert "product_id may contain only" in response.json()["detail"]
+
+
+def test_product_list_category_filter_ignores_case():
+    from unittest.mock import AsyncMock
+
+    from app.api import deps
+    from app.main import app
+
+    catalog = AsyncMock()
+    catalog.list_products.return_value = []
+    app.dependency_overrides[deps._products] = lambda: catalog
+    client = TestClient(app)
+    ok = client.get("/api/products", params={"category": "rings"})
+    unknown = client.get("/api/products", params={"category": "anklets"})
+
+    app.dependency_overrides.clear()
+    assert ok.status_code == 200
+    assert catalog.list_products.await_args.kwargs["category"] == "Rings"
+    assert unknown.status_code == 422

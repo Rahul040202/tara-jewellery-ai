@@ -37,7 +37,8 @@ class ProductService:
     def _build_product_img_url(product: Product) -> str | None:
         category = (product.category or "").strip().lower()
         if category and product.product_id:
-            return f"http://localhost:8000/images/{category}/{product.product_id}.jpg"
+            # Relative, so it works on whatever host serves the API
+            return f"/images/{category}/{product.product_id}.jpg"
         return product.image_url
 
     @classmethod

@@ -1,13 +1,12 @@
 """Product catalog orchestration using the database integration classes."""
 
 import logging
-from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
 from app.db import ChromaDB, MongoDB
 from app.db.chroma.collections import ProductImagesCollection
 from app.models.product import Product
+from app.db.image_store import ImageStore, image_store
 
 logger = logging.getLogger(__name__)
 
@@ -18,12 +17,13 @@ class ProductService:
         mongo: MongoDB | None = None,
         chroma: ChromaDB | None = None,
         images: ProductImagesCollection | None = None,
+        image_files: ImageStore = image_store,
     ):
         self.mongo = mongo
         self.chroma = chroma
         # Only set at app startup so the CLIP model is loaded once
         self.images = images
-        self.IMAGE_ROOT = Path(settings.image_root)
+        self.image_files = image_files
 
     async def _index_images(self, products: list[Product]) -> None:
         if self.images is None:
@@ -103,16 +103,10 @@ class ProductService:
             deleted = await mongo.delete_products(product_ids)
             if deleted:
                 for product in existing:
-                    # Image folders are lowercase, like the image URLs
-                    category = (product.category or "").strip().lower()
-                    product_id = product.product_id
-                    if (
-                        product_id 
-                        and 
-                        Path(product_id).name == product_id
-                    ):
-                        image_path = self.IMAGE_ROOT / category / f"{product_id}.jpg"
-                        image_path.unlink(missing_ok=True)
+                    try:
+                        self.image_files.delete(product.category, product.product_id)
+                    except ValueError:
+                        logger.warning("Not deleting image for unsafe product id %r", product.product_id)
                 await chroma.delete_products(product_ids)
                 if self.images is not None:
                     await self.images.delete_products(product_ids)

@@ -12,6 +12,7 @@ from app.agents.embedding.image_preprocessing import cached_cut_out
 from app.core.config import settings
 from app.db.chroma.base import ChromaCollectionBase
 from app.models.product import Product
+from app.db.image_store import ImageStore
 
 logger = logging.getLogger(__name__)
 
@@ -33,12 +34,11 @@ class ProductImagesCollection(ChromaCollectionBase):
     ) -> None:
         super().__init__()
         self.embedding_agent = embedding_agent or ImageEmbeddingAgent()
-        self.image_root = Path(image_root or settings.image_root)
+        self.image_files = ImageStore(image_root)
         self.cutout_cache = Path(cutout_cache) if cutout_cache else None
 
     def image_path(self, product: Product) -> Path:
-        category = (product.category or "").strip().lower()
-        return self.image_root / category / f"{product.product_id}.jpg"
+        return self.image_files.path(product.category, product.product_id)
 
     async def upsert_product(self, product: Product) -> bool:
         return await self.upsert_products([product]) == 1
@@ -47,11 +47,11 @@ class ProductImagesCollection(ChromaCollectionBase):
         """Embed and upsert products that have an image on disk; returns the count indexed."""
         ids, images, documents, metadatas = [], [], [], []
         for product in products:
-            path = self.image_path(product)
             try:
+                path = self.image_path(product)
                 cutout = await asyncio.to_thread(cached_cut_out, path, self.cutout_cache)
             except (ValueError, OSError):
-                logger.warning("Skipping %s: no readable image at %s", product.product_id, path)
+                logger.warning("Skipping %s: no readable image", product.product_id)
                 continue
             ids.append(product.product_id)
             images.append(cutout.image)

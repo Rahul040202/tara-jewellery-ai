@@ -3,6 +3,8 @@
 from unittest.mock import AsyncMock
 
 import pytest
+
+from app.db.image_store import ImageStore
 from app.models.product import Product
 from app.services.product_service import ProductService
 
@@ -47,7 +49,7 @@ async def test_update_product(product, service):
 @pytest.mark.asyncio
 async def test_delete_product(product, service, tmp_path):
     product_service, mongo, chroma = service
-    product_service.IMAGE_ROOT = tmp_path
+    product_service.image_files = ImageStore(tmp_path)
     image_path = tmp_path / "rings" / f"{product.product_id}.jpg"
     image_path.parent.mkdir()
     image_path.touch()

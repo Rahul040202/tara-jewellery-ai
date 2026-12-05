@@ -2,13 +2,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.agents.embedding import ImageEmbeddingAgent, TextEmbeddingAgent
 from app.api.router import api_router
-from app.api.endpoints.helper import IMAGE_ROOT
+from app.core.exceptions import InvalidInputError
 from app.db import ChromaDB, MongoDB
+from app.db.image_store import image_store
 from app.db.chroma.collections import ProductImagesCollection
 from app.db.chroma.collections.product_images import COLLECTION_NAME as PRODUCT_IMAGES
 from app.llm import load_model
@@ -52,6 +53,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.exception_handler(InvalidInputError)
+async def invalid_input(request: Request, exc: InvalidInputError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": exc.detail})
+
+
 @app.middleware("http")
 async def revalidate_frontend(request: Request, call_next):
     # Make browsers pick up front-end changes instead of reusing stale copies
@@ -62,7 +68,7 @@ async def revalidate_frontend(request: Request, call_next):
 
 
 app.include_router(api_router, prefix="/api")
-app.mount("/images", StaticFiles(directory=str(IMAGE_ROOT), check_dir=False), name="product-images")
+app.mount("/images", StaticFiles(directory=str(image_store.root), check_dir=False), name="product-images")
 
 STATIC_ROOT = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_ROOT)), name="frontend-static")

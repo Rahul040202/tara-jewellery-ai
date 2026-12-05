@@ -1,15 +1,12 @@
 """Product catalog API endpoints."""
+from pathlib import PurePosixPath
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from pymongo.errors import DuplicateKeyError
 
-from app.api.endpoints.helper import (
-    parse_import_workbook,
-    prepare_product,
-    save_import_images,
-    save_product_image,
-)
+from app.core.exceptions import InvalidInputError
+from app.db.image_store import image_store
 from app.models.product import Product
 from app.schemas.product import (
     ProductCreateRequest,
@@ -33,6 +30,8 @@ from app.services.product_service import (
     list_products,
     update_product,
 )
+from app.services.product_import import parse_workbook, save_images
+from app.services.product_validation import prepare_product
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -44,7 +43,9 @@ async def add_product(
 ):
     try:
         product_details = prepare_product(product_details)
-        await save_product_image(product_details, image)
+        if PurePosixPath(image.filename or "").suffix.lower() != ".jpg":
+            raise InvalidInputError("image must be a jpg file")
+        image_store.save(product_details.category, product_details.product_id, await image.read())
         product = await create_product(Product.model_validate(product_details.model_dump()))
         return ProductCreateResponse(product_id=product.product_id, created=True)
     except DuplicateKeyError as exc:
@@ -57,8 +58,8 @@ async def import_products(
     images_zip: UploadFile = File(..., description="ZIP containing images named {product_id}.{extension}"),
 ):
     import_request = ProductImportRequest(excel_file=excel_file, images_zip=images_zip)
-    products = parse_import_workbook(await import_request.excel_file.read())
-    save_import_images(products, await import_request.images_zip.read())
+    products = parse_workbook(await import_request.excel_file.read())
+    save_images(products, await import_request.images_zip.read(), image_store)
     try:
         saved = await create_products([Product.model_validate(product.model_dump()) for product in products])
     except DuplicateKeyError as exc:

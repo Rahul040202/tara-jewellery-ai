@@ -1,6 +1,7 @@
 """Catalog vocabulary shared by schemas, validation and extraction."""
 
-CATEGORIES = ("Bangles", "Bracelets", "Earrings", "Necklaces", "Pendants", "Rings")
+# In the order they are listed to customers
+CATEGORIES = ("Rings", "Earrings", "Necklaces", "Pendants", "Bangles", "Bracelets")
 TARGET_GENDERS = ("Kids", "Men", "Unisex", "Women")
 METALS = ("Gold",)
 METAL_PURITIES = ("9K", "14K", "18K", "22K")
@@ -40,3 +41,9 @@ STONE_PATTERNS = {
     r"nava?ratna": ("navratna", "multi"),
     r"enamel": ("enamel", None),
 }
+
+
+def category_list(last: str = "and") -> str:
+    """Categories as prose: "rings, earrings, ... and bracelets"."""
+    names = [category.lower() for category in CATEGORIES]
+    return f"{', '.join(names[:-1])} {last} {names[-1]}"

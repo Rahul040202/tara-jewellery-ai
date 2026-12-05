@@ -14,6 +14,7 @@ from app.agents.sales_agent import (
     stream_product_answer,
     stream_recommendation_reply,
 )
+from app.constants.catalog import category_list
 from app.constants.chat_patterns import SHOPPING_WORDS
 from app.constants.intent_patterns import UNAVAILABLE_METALS
 from app.core.config import settings
@@ -34,11 +35,10 @@ _SHOPPING_WORDS = re.compile(rf"\b(?:{SHOPPING_WORDS})\b")
 # How far "cheaper", "lighter" etc. move from the middle of what was shown
 _REFINE_STEP = 0.2
 _REFINE_LABELS = {"cheaper": "more affordable", "pricier": "more premium", "lighter": "lighter", "heavier": "bolder"}
-_CATEGORIES_LINE = "rings, earrings, necklaces, pendants, bangles and bracelets"
 
 NOT_FOUND_REPLY = (
     "I couldn't find anything in the collection for that. Tell me what kind of piece you have in mind "
-    "(a ring, earrings, a necklace, a pendant, a bangle or a bracelet), or a budget or occasion, "
+    f"({category_list('or')}), or a budget or occasion, "
     "and I'll pull up some options."
 )
 NO_MORE_REPLY = "That's everything I have that matches. Try a wider budget or another style and I'll look again."
@@ -95,7 +95,7 @@ def unavailable_reply(names: list[str]) -> str:
         sentences.append(sentence + ".")
     if items:
         listed = " or ".join(items)
-        sentences.append(f"We don't carry {listed}; the collection has {_CATEGORIES_LINE}.")
+        sentences.append(f"We don't carry {listed}; the collection has {category_list()}.")
     return " ".join(sentences)
 
 

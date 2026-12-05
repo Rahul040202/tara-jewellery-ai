@@ -1,5 +1,7 @@
 """Regex vocabulary for routing chat messages that are not plain product searches."""
 
+from app.constants.catalog import category_list
+
 # Messages about the assistant itself or outside jewellery shopping
 META_PATTERNS = {
     "identity": r"who\s+(?:made|built|created|designed)\s+you|are\s+you\s+(?:a\s+)?(?:bot|robot|human|real|person|ai)|"
@@ -23,8 +25,8 @@ META_REPLIES = {
         "occasion though. What are you shopping for?"
     ),
     "off_topic": (
-        "That's outside what I can help with here. I'm the store's jewellery assistant: ask me for rings, "
-        "earrings, necklaces, pendants, bangles or bracelets, a budget, an occasion, or questions about "
+        "That's outside what I can help with here. I'm the store's jewellery assistant: ask me for "
+        f"{category_list('or')}, a budget, an occasion, or questions about "
         "gold and diamonds."
     ),
     "decline": "No problem! I'm here whenever you'd like to look at something else.",

@@ -10,8 +10,16 @@ stage.addEventListener('scroll', () => {
 }, { passive: true });
 
 export function scrollToBottom({ force = false, smooth = false } = {}) {
-  if (!force && !state.pinned) return;
+  if (!force && (state.anchored || !state.pinned)) return;
+  state.anchored = false;
   stage.scrollTo({ top: stage.scrollHeight, behavior: smooth && !reduceMotion.matches ? 'smooth' : 'auto' });
+}
+
+/* Puts the question at the top, so its results are in view and the reply doesn't pull the page down. */
+export function scrollToMessage({ row }) {
+  state.anchored = true;
+  const top = row.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+  stage.scrollTo({ top: stage.scrollTop + top - 16, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 }
 
 /* ---------- Conversation ---------- */

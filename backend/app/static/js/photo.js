@@ -3,7 +3,7 @@
 import { API_URL, remember, state } from './state.js';
 import { $, el, icon, iconButton, imageInput, welcome } from './dom.js';
 import { titleCase } from './format.js';
-import { addMessage, buildThinking, scrollToBottom, setBusy, showError } from './messages.js';
+import { addMessage, buildThinking, scrollToBottom, scrollToMessage, setBusy, showError } from './messages.js';
 import { showProducts } from './cards.js';
 import { showMatchingSetFromImage } from './matching-set.js';
 
@@ -86,7 +86,7 @@ async function searchByImage(file, category = null) {
   const results = el('div', 'image-results');
   reply.content.append(results);
   state.pinned = true;
-  scrollToBottom({ force: true, smooth: true });
+  scrollToMessage(userRow);
 
   let upload;
   try {
@@ -173,6 +173,7 @@ async function runImageSearch(file, view, category = null) {
       ctaBtn.addEventListener('click', () => showMatchingSetFromImage(file));
       ctaWrap.append(ctaBtn);
       view.results.append(ctaWrap);
+      scrollToMessage(view.userRow);
     }
   } catch (error) {
     if (error.name === 'AbortError' || id !== state.requestId) return;

@@ -16,6 +16,8 @@ _JEWELLERY_QA_PROMPT = load_prompt("jewellery_qa")
 _MAX_PROMPT_PRODUCTS = 3
 _MAX_DESCRIPTION_CHARS = 240
 _REPLY_OPTIONS = {"temperature": 0.4, "num_predict": settings.chat_reply_max_tokens}
+# Sits above the cards, so it stays within two lines
+_RECOMMENDATION_OPTIONS = {**_REPLY_OPTIONS, "num_predict": 80}
 
 
 def _as_dict(product: Any) -> Mapping[str, Any]:
@@ -110,7 +112,7 @@ async def stream_recommendation_reply(
     """Stream the grounded assistant reply for already retrieved products."""
     async for content in stream_chat(
         _messages(message, products, named_count, history, notes),
-        options=_REPLY_OPTIONS,
+        options=_RECOMMENDATION_OPTIONS,
     ):
         yield content
 

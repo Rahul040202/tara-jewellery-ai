@@ -3,7 +3,7 @@
 import { API_URL, remember, state } from './state.js';
 import { el, welcome } from './dom.js';
 import { clean } from './format.js';
-import { addMessage, buildThinking, scrollToBottom, setBusy } from './messages.js';
+import { addMessage, buildThinking, scrollToBottom, scrollToMessage, setBusy } from './messages.js';
 import { showProducts } from './cards.js';
 
 export async function showSimilar(product) {
@@ -14,14 +14,14 @@ export async function showSimilar(product) {
   welcome.hidden = true;
 
   const name = clean(product.name);
-  addMessage('user', name ? `Similar to the ${name}` : 'Similar to this piece');
+  const userRow = addMessage('user', name ? `Similar to the ${name}` : 'Similar to this piece');
   const reply = addMessage('assistant');
   const id = ++state.requestId;
   state.controller = new AbortController();
   const thinking = buildThinking('Finding pieces that look like this…');
   reply.content.append(thinking);
   state.pinned = true;
-  scrollToBottom({ force: true, smooth: true });
+  scrollToMessage(userRow);
   setBusy(true);
 
   try {
@@ -35,6 +35,8 @@ export async function showSimilar(product) {
     state.chatContext.focus_id = String(product.product_id);
     if (!showProducts(reply, data.products || [], {}, null, { title: 'that look like it', allowMore: false })) {
       reply.content.append(el('div', 'assistant-copy', 'I couldn’t find anything else that looks like this piece.'));
+    } else {
+      scrollToMessage(userRow);
     }
   } catch (error) {
     if (error.name === 'AbortError' || id !== state.requestId) return;

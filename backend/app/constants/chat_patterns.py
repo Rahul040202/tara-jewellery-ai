@@ -59,7 +59,7 @@ POLICY_TOPICS = {
 
 # A question rather than a request to shop
 QUESTION_CUE = r"^(?:how|what|which|why|when|is|are|can|should|does|do\s+i|will|explain|tell\s+me\s+about)\b|\?$|difference"
-SHOPPING_CUE = r"\b(?:show|find|looking\s+for|want|need|suggest|recommend|buy|do\s+you\s+have|any\s+\w+\s+under)\b"
+SHOPPING_CUE = r"\b(?:show|find(?!\s+(?:out\b|(?:my|the)\s+(?:\w+\s+)?size\b))|looking\s+for|want|need|suggest|recommend|buy|do\s+you\s+have|any\s+\w+\s+under)\b"
 
 # Follow-ups that refer to the pieces already shown
 MORE_PATTERN = (

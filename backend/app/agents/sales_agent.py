@@ -75,9 +75,8 @@ def _messages(
     else:
         detailed_count = max(named_count, 1)
         # The page badges the first card "Best match", so the reply must lead with the same piece
-        best = "" if named_count else "[Best match] "
         lines = [
-            f"{index}. {best if index == 1 else ''}{_describe(item, detailed=index <= detailed_count)}"
+            f"{index}. {_describe(item, detailed=index <= detailed_count)}"
             for index, item in enumerate(items, 1)
         ]
         heading = (

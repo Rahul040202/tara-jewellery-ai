@@ -124,6 +124,14 @@
     "route": "canned"
   },
   {
+    "message": "How do I find my ring size?",
+    "route": "canned"
+  },
+  {
+    "message": "how can i find out my bangle size",
+    "route": "canned"
+  },
+  {
     "message": "what is the bangle size for a 2.6 hand?",
     "route": "canned"
   },

@@ -217,6 +217,8 @@ h1, h2, h3, p { margin: 0; }
   overflow-wrap: anywhere;
 }
 .assistant-copy:empty { display: none; }
+/* Two lines held above the cards for the streaming reply */
+.has-results > .assistant-copy { display: block; min-height: 3.4em; margin-bottom: 12px; }
 .assistant-copy p + p, .assistant-copy p + ul, .assistant-copy p + ol,
 .assistant-copy ul + p, .assistant-copy ol + p { margin-top: .8em; }
 .assistant-copy ul, .assistant-copy ol { margin: 0; padding-left: 1.3em; }
@@ -579,6 +581,7 @@ h1, h2, h3, p { margin: 0; }
   .message-row { gap: 10px; margin: 20px 0; }
   .message-row.assistant .assistant-avatar { display: none; }
   .assistant-copy { font-size: 16px; }
+  .has-results > .assistant-copy { min-height: 5.1em; }
 
   .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .product-info { padding: 12px 14px 14px; }

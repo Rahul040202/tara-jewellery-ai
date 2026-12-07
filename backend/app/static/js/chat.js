@@ -7,7 +7,7 @@
 import { API_URL, HISTORY_LIMIT, remember, state } from './state.js';
 import { el, iconButton, welcome } from './dom.js';
 import { renderRich } from './format.js';
-import { addMessage, buildThinking, scrollToBottom, setBusy, showError } from './messages.js';
+import { addMessage, buildThinking, scrollToBottom, scrollToMessage, setBusy, showError } from './messages.js';
 import { showProducts } from './cards.js';
 import { fetchJson, showMatchingSetSection } from './matching-set.js';
 
@@ -80,7 +80,7 @@ export async function sendMessage(value, opts = {}) {
 
   setBusy(true);
   state.pinned = true;
-  scrollToBottom({ force: true, smooth: true });
+  scrollToMessage(userRow);
 
   let text = '';
   let shown = 0;
@@ -107,20 +107,23 @@ export async function sendMessage(value, opts = {}) {
         showMatchingSetSection(reply.content, matchResp, fetchFn);
       } else {
         const title = { more: 'more for you', similar: 'with a similar look' }[mode] || 'for you';
-        shown += showProducts(reply, products, event.filters || {}, copy, { title, query: event.query, allowMore: mode !== 'similar' });
+        shown += showProducts(reply, products, event.filters || {}, null, { title, query: event.query, allowMore: mode !== 'similar' });
         if (products.length) remember(products, { filters: event.filters || {}, query: event.query ?? null, append: mode === 'more' });
       }
+      if (!matchingSetMode) reply.content.classList.add('has-results');
       if (text) thinking.remove();
       else {
-        // Keep an indicator under the cards until the reply's first words arrive.
+        // Wait inside the reply's reserved lines, so the cards don't move when it arrives
         thinking.lastChild.textContent = 'Writing a reply…';
-        reply.content.insertBefore(thinking, copy);
+        copy.append(thinking);
       }
+      if (shown) scrollToMessage(userRow);
     } else if (event.type === 'focus') {
       state.chatContext.focus_id = event.product_id;
     } else if (event.type === 'token') {
       thinking.remove(); received = true;
       text += event.content ?? '';
+      if (!shown) state.anchored = false;  // a text-only reply is followed as it grows
       renderRich(copy, text);
       scrollToBottom();
     } else if (event.type === 'error') {

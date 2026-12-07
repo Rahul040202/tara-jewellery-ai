@@ -13,6 +13,7 @@ export const state = {
   controller: null,
   requestId: 0,
   pinned: true,               // is the reader at the bottom of the conversation?
+  anchored: false,            // holding a question at the top while its results are read
   // What the chat shows, sent with each message so "the second one" or "show more" make sense
   chatContext: emptyContext(),
   conversation: [],           // customer messages sent in this chat, oldest first

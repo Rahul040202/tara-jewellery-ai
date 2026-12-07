@@ -3,7 +3,7 @@
 import { API_URL, state } from './state.js';
 import { el, icon, reduceMotion, welcome } from './dom.js';
 import { clean, titleCase } from './format.js';
-import { addMessage, buildThinking, scrollToBottom, setBusy, showError } from './messages.js';
+import { addMessage, buildThinking, scrollToBottom, scrollToMessage, setBusy, showError } from './messages.js';
 import { renderProduct } from './cards.js';
 import { buildImageBubble, pickPhoto, prepareImage } from './photo.js';
 
@@ -123,14 +123,14 @@ export async function showMatchingSet(product) {
   welcome.hidden = true;
 
   const name = clean(product.name);
-  addMessage('user', name ? `Matching set for the ${name}` : 'Matching set for this piece');
+  const userRow = addMessage('user', name ? `Matching set for the ${name}` : 'Matching set for this piece');
   const reply = addMessage('assistant');
   const id = ++state.requestId;
   state.controller = new AbortController();
   const thinking = buildThinking('Finding pieces to complete the set…');
   reply.content.append(thinking);
   state.pinned = true;
-  scrollToBottom({ force: true, smooth: true });
+  scrollToMessage(userRow);
   setBusy(true);
 
   try {
@@ -152,6 +152,7 @@ export async function showMatchingSet(product) {
     state.chatContext.focus_id = String(product.product_id);
     const fetchFn = cats => fetchJson(`${url}?categories=${encodeURIComponent(cats.join(','))}&limit=6`);
     showMatchingSetSection(reply.content, initial, fetchFn);
+    if (initial.groups?.length) scrollToMessage(userRow);
 
     if (!initial.groups?.length && !initial.available_categories?.length) {
       reply.content.append(el('div', 'assistant-copy', 'I couldn’t find complementary pieces for that one.'));
@@ -177,7 +178,7 @@ export async function showMatchingSetFromImage(photo) {
   const showThumb = buildImageBubble(userRow, 'Find a matching set');
   const reply = addMessage('assistant');
   state.pinned = true;
-  scrollToBottom({ force: true, smooth: true });
+  scrollToMessage(userRow);
 
   let file;
   try {
@@ -226,6 +227,7 @@ export async function showMatchingSetFromImage(photo) {
       return fetchJson(`${API_URL}/api/search/matching-set/from-image`, { method: 'POST', body: form });
     };
     showMatchingSetSection(reply.content, initial, fetchFn);
+    if (initial.groups?.length) scrollToMessage(userRow);
 
     if (!initial.groups?.length && !initial.available_categories?.length) {
       reply.content.append(el('div', 'assistant-copy', 'I couldn’t find complementary pieces for this photo.'));

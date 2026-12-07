@@ -94,14 +94,18 @@ It also answers general jewellery questions (karats, hallmarking, care, ring siz
 
 <table>
 <tr>
-<td width="50%"><b>Conversational search</b><br><img src="docs/images/chat-search.jpg" alt="Chat search results"></td>
-<td width="50%"><b>Search by photo</b> (a phone photo of a necklace set)<br><img src="docs/images/photo-search.jpg" alt="Photo search results"></td>
+<td width="50%" valign="top"><b>Conversational search</b><br><img src="docs/images/chat-search.jpg" alt="A typed request and the matching earrings"></td>
+<td width="50%" valign="top"><b>Questions and answers</b><br><img src="docs/images/chat-qa.jpg" alt="Answers on karats, hallmarking, care and an item not stocked"></td>
 </tr>
 <tr>
-<td><b>Matching set</b><br><img src="docs/images/matching-set.jpg" alt="Matching set"></td>
-<td><b>Piece details</b><br><img src="docs/images/piece-details.jpg" alt="Piece details side panel"></td>
+<td width="50%" valign="top"><b>1. Search by photo (a phone photo of a necklace set)</b><br><img src="docs/images/photo-search.jpg" alt="Photo search results"></td>
+<td width="50%" valign="top"><b>2. Matching set for the same photo</b><br><img src="docs/images/matching-set.jpg" alt="Earrings matching the uploaded necklace"></td>
 </tr>
 </table>
+
+<p align="center"><b>Follow-up on the results</b><br><img src="docs/images/follow-up.jpg" alt="Comparing two of the pieces shown" width="900"></p>
+
+<p align="center"><b>Piece details</b><br><img src="docs/images/piece-details.jpg" alt="Piece details side panel" width="900"></p>
 
 <p align="center"><b>Mobile</b><br><img src="docs/images/mobile.jpg" alt="Mobile layout" width="260"></p>
 

@@ -292,8 +292,8 @@ The cards come from vector search and appear almost at once; the reply time is t
 **Requirements:** Docker with Compose, about 8 GB of free RAM for Docker, and about 6 GB of disk for models.
 
 ```bash
-git clone https://github.com/Rahul040202/tara-jewelry-ai.git
-cd tara-jewelry-ai
+git clone https://github.com/Rahul040202/tara-jewellery-ai.git
+cd tara-jewellery-ai
 cp .env.example .env
 docker compose up --build -d
 ```
@@ -370,7 +370,7 @@ Settings come from environment variables or `.env` (see [`backend/app/core/confi
 ## Project layout
 
 ```text
-tara-jewelry-ai/
+tara-jewellery-ai/
 ├── backend/
 │   ├── app/
 │   │   ├── api/            # routers, dependency injection

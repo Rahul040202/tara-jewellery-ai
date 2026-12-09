@@ -15,8 +15,6 @@ Conversational search, photo search and "complete the set" over a 3,500-piece fi
 ![Tests](https://img.shields.io/badge/tests-416_passing-brightgreen)
 ![License](https://img.shields.io/badge/license-Apache_2.0-blue)
 
-## See it in action
-
 https://github.com/user-attachments/assets/a884fb54-c38a-463b-b808-daa6294d5799
 
 <sub>One photo. Similar pieces and the matching set to go with it.</sub>

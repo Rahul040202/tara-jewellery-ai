@@ -15,7 +15,9 @@ Conversational search, photo search and "complete the set" over a 3,500-piece fi
 ![Tests](https://img.shields.io/badge/tests-416_passing-brightgreen)
 ![License](https://img.shields.io/badge/license-Apache_2.0-blue)
 
-<img src="docs/images/welcome.jpg" alt="Tara Jewellery welcome screen" width="900">
+<img src="docs/tara-jewellery-ai-demo.gif" alt="Tara Jewellery demo: conversational search, photo search and matching sets" width="900">
+
+<sub>Full-quality video: <a href="docs/tara-jewellery-ai-demo.mp4">docs/tara-jewellery-ai-demo.mp4</a></sub>
 
 </div>
 
@@ -91,6 +93,8 @@ It also answers general jewellery questions (karats, hallmarking, care, ring siz
 </table>
 
 ## Screenshots
+
+<p align="center"><img src="docs/images/welcome.jpg" alt="Tara Jewellery welcome screen" width="900"></p>
 
 <table>
 <tr>
@@ -253,6 +257,8 @@ Marqo-FashionSigLIP is within 0.01 of the best exact-match recall, and has the b
 
 ### Text encoder: 5 models
 
+I wrote up the methodology and what I learned in [Beyond the Leaderboard: Evaluating Embedding Models for RAG](https://medium.com/@gilakarahul/beyond-the-leaderboard-evaluating-embedding-models-for-rag-04b0f4d6f944).
+
 | Model | nDCG@10 | Query ms | Docs / s |
 |---|---:|---:|---:|
 | **BGE-small-en-v1.5** ✅ | **0.931** | **2.0** | **112** |
@@ -260,6 +266,12 @@ Marqo-FashionSigLIP is within 0.01 of the best exact-match recall, and has the b
 | E5-small-v2 | 0.912 | 2.1 | 111 |
 | Qwen3-Embedding-0.6B | 0.901 | 44.5 | 5 |
 | BGE-base-en-v1.5 | 0.890 | 4.6 | 39 |
+
+<p align="center">
+<img src="evaluations/text-embedding-model/results/quality_vs_latency.png" alt="Text embedding models: nDCG@10 and CPU query latency" width="90%">
+</p>
+
+BGE-small matches the best quality (E5-base is within 0.001) at less than half the query latency, and is about 20x faster than Qwen3-Embedding-0.6B, which scored lower on this catalogue.
 
 ### Background removal and re-ranking (leave-one-out, 500 products)
 

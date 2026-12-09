@@ -19,7 +19,7 @@ Conversational search, photo search and "complete the set" over a 3,500-piece fi
 
 https://github.com/user-attachments/assets/a884fb54-c38a-463b-b808-daa6294d5799
 
-<sub>From a single photo to similar pieces and the matching set to go with it.</sub>
+<sub>One photo. Similar pieces and the matching set to go with it.</sub>
 
 <img src="docs/tara-jewellery-ai-demo.gif" alt="Tara Jewellery demo: conversational search, photo search and matching sets" width="900">
 

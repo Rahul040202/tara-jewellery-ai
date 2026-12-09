@@ -15,9 +15,15 @@ Conversational search, photo search and "complete the set" over a 3,500-piece fi
 ![Tests](https://img.shields.io/badge/tests-416_passing-brightgreen)
 ![License](https://img.shields.io/badge/license-Apache_2.0-blue)
 
-<img src="docs/tara-jewellery-ai-demo.gif" alt="Tara Jewellery demo: conversational search, photo search and matching sets" width="900">
+## ▶ See it in action
+
+*Describe a piece or upload a photo and get matches in seconds. All of it runs locally.*
 
 https://github.com/user-attachments/assets/a884fb54-c38a-463b-b808-daa6294d5799
+
+<sub>Prefer a quick loop? Here is the same demo as a GIF:</sub>
+
+<img src="docs/tara-jewellery-ai-demo.gif" alt="Tara Jewellery demo: conversational search, photo search and matching sets" width="900">
 
 </div>
 

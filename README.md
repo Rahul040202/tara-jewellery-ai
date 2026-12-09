@@ -17,7 +17,7 @@ Conversational search, photo search and "complete the set" over a 3,500-piece fi
 
 <img src="docs/tara-jewellery-ai-demo.gif" alt="Tara Jewellery demo: conversational search, photo search and matching sets" width="900">
 
-<sub>Full-quality video: <a href="docs/tara-jewellery-ai-demo.mp4">docs/tara-jewellery-ai-demo.mp4</a></sub>
+https://github.com/user-attachments/assets/a884fb54-c38a-463b-b808-daa6294d5799
 
 </div>
 
